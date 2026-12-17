@@ -1,0 +1,15 @@
+{
+  "originHash" : "80f5c26e981634d249d8ed94829858578948ca0e2eda54d4e19cca2cd1c65be3",
+  "pins" : [
+    {
+      "identity" : "sfsymbols",
+      "kind" : "remoteSourceControl",
+      "location" : "https://github.com/simonbs/SFSymbols.git",
+      "state" : {
+        "revision" : "4105a1e14935578fbfd29533c326e13190ebaf94",
+        "version" : "1.6.0"
+      }
+    }
+  ],
+  "version" : 3
+}
