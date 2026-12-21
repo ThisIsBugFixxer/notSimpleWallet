@@ -1,17 +1,6 @@
 import Foundation
 import SwiftData
 
-// MARK: - Transaction Direction
-
-enum TransactionDirection: String, CaseIterable, Identifiable {
-    case expense
-    case income
-
-    var id: String { rawValue }
-}
-
-// MARK: - Transaction Manager
-
 @MainActor
 final class TransactionManager {
 
