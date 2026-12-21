@@ -13,7 +13,8 @@ import SwiftData
 struct BudgetTabView: View {
 
     let wallet: Wallet
-    let cacheManager: CacheManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var cacheManager: CacheManager { dependencies.cacheManager }
 
     @Environment(\.scenePhase) private var scenePhase
 

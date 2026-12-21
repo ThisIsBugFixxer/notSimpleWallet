@@ -2,15 +2,15 @@ import SwiftUI
 import SwiftData
 
 struct AddEditTransactionView: View {
-    let transactionManager: TransactionManager
-    let recurringTransactionManager: RecurringTransactionManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var transactionManager: TransactionManager { dependencies.transactionManager }
+    private var recurringTransactionManager: RecurringTransactionManager { dependencies.recurringTransactionManager }
     let transaction: WalletTransaction?
     let recurringTransaction: RecurringTransaction?
     let initialWalletID: UUID?
     let onClose: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
 #if os(iOS)
@@ -42,15 +42,11 @@ struct AddEditTransactionView: View {
     @State private var showError = false
 
     init(
-        transactionManager: TransactionManager,
-        recurringTransactionManager: RecurringTransactionManager,
         transaction: WalletTransaction? = nil,
         recurringTransaction: RecurringTransaction? = nil,
         initialWalletID: UUID? = nil,
         onClose: (() -> Void)? = nil
     ) {
-        self.transactionManager = transactionManager
-        self.recurringTransactionManager = recurringTransactionManager
         self.transaction = transaction
         self.recurringTransaction = recurringTransaction
         self.initialWalletID = initialWalletID
@@ -310,7 +306,7 @@ struct AddEditTransactionView: View {
 #endif
         .task {
             do {
-                try CategoryManager(context: modelContext).seedDefaultsAndMigrate()
+                try dependencies.categoryManager.seedDefaultsAndMigrate()
                 selectDefaultWalletIfNeeded()
                 selectDefaultCategoryIfNeeded()
             } catch {

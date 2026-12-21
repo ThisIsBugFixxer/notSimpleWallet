@@ -2,7 +2,7 @@ import SwiftUI
 import SwiftData
 
 struct CategoryManagementView: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(AppDependencies.self) private var dependencies
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
 
     @State private var showCreateCategory = false
@@ -66,7 +66,7 @@ struct CategoryManagementView: View {
         }
         .task {
             do {
-                try CategoryManager(context: modelContext).seedDefaultsAndMigrate()
+                try dependencies.categoryManager.seedDefaultsAndMigrate()
             } catch {
                 errorMessage = error.localizedDescription
                 showError = true
@@ -111,7 +111,7 @@ struct CategoryManagementView: View {
 
     private func toggleFavourite(_ category: TransactionCategory) {
         do {
-            try CategoryManager(context: modelContext)
+            try dependencies.categoryManager
                 .setFavourite(!category.isFavourite, for: category)
         } catch {
             errorMessage = error.localizedDescription
@@ -122,7 +122,7 @@ struct CategoryManagementView: View {
     private func deletePendingCategory() {
         guard let category = categoryPendingDeletion else { return }
         do {
-            try CategoryManager(context: modelContext).delete(category)
+            try dependencies.categoryManager.delete(category)
             categoryPendingDeletion = nil
         } catch {
             errorMessage = error.localizedDescription
@@ -132,7 +132,7 @@ struct CategoryManagementView: View {
 }
 
 private struct CategoryEditorView: View {
-    @Environment(\.modelContext) private var modelContext
+    @Environment(AppDependencies.self) private var dependencies
     @Environment(\.dismiss) private var dismiss
 
     @State private var name = ""
@@ -225,7 +225,7 @@ private struct CategoryEditorView: View {
 
     private func saveCategory() {
         do {
-            try CategoryManager(context: modelContext).create(
+            try dependencies.categoryManager.create(
                 name: name,
                 symbolName: symbolName,
                 colorHex: colorHex

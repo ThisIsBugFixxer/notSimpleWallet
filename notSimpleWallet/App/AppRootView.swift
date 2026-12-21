@@ -24,12 +24,7 @@ private enum AddTransactionPanelPosition: String {
 }
 struct AppRootView: View {
     
-    let walletManager: WalletManager
-    let transactionManager: TransactionManager
-    let recurringTransactionManager: RecurringTransactionManager
-    let cacheManager: CacheManager
-
-    @Environment(\.modelContext) private var modelContext
+    @Environment(AppDependencies.self) private var dependencies
     
     @Query(sort: \Wallet.createdAt)
     private var wallets: [Wallet]
@@ -99,8 +94,6 @@ struct AppRootView: View {
         .sheet(isPresented: $showAddTransaction) {
             NavigationStack {
                 AddEditTransactionView(
-                    transactionManager: transactionManager,
-                    recurringTransactionManager: recurringTransactionManager,
                     initialWalletID: activeWallet?.id
                 )
             }
@@ -110,7 +103,6 @@ struct AppRootView: View {
         
         .sheet(isPresented: $showSettings) {
             AppSettingsView(
-                walletManager: walletManager,
                 selectedWalletID: $selectedWalletID
             )
         }
@@ -119,7 +111,7 @@ struct AppRootView: View {
 
         .task {
             do {
-                try CategoryManager(context: modelContext).seedDefaultsAndMigrate()
+                try dependencies.categoryManager.seedDefaultsAndMigrate()
             } catch {
                 refreshErrorTitle = "Category Setup Failed"
                 refreshErrorMessage = "Could not prepare categories: \(error.localizedDescription)"
@@ -409,35 +401,28 @@ struct AppRootView: View {
                 
             case .dashboard:
                 WalletCreatedView(
-                    wallet: wallet,
-                    cacheManager: cacheManager
+                    wallet: wallet
                 )
                 
             case .transactions:
                 TransactionHistoryView(
-                    wallet: wallet,
-                    transactionManager: transactionManager,
-                    recurringTransactionManager: recurringTransactionManager
+                    wallet: wallet
                 )
                 
             case .recurringTransactions:
                 RecurringTransactionsView(
-                    wallet: wallet,
-                    recurringTransactionManager: recurringTransactionManager
+                    wallet: wallet
                 )
                 
             case .budgets:
                 BudgetTabView(
-                    wallet: wallet,
-                    cacheManager: cacheManager
+                    wallet: wallet
                 )
             }
             
         } else {
             
-            WalletSetupView(
-                walletManager: walletManager
-            )
+            WalletSetupView()
         }
     }
     
@@ -755,8 +740,6 @@ struct AppRootView: View {
                     // Add Transaction panel
                     NavigationStack {
                         AddEditTransactionView(
-                            transactionManager: transactionManager,
-                            recurringTransactionManager: recurringTransactionManager,
                             initialWalletID: activeWallet?.id,
                             onClose: {
                                 withAnimation {
@@ -800,35 +783,28 @@ struct AppRootView: View {
 
             case .dashboard:
                 WalletCreatedView(
-                    wallet: wallet,
-                    cacheManager: cacheManager
+                    wallet: wallet
                 )
 
             case .transactions:
                 TransactionHistoryView(
-                    wallet: wallet,
-                    transactionManager: transactionManager,
-                    recurringTransactionManager: recurringTransactionManager
+                    wallet: wallet
                 )
                 
             case .recurringTransactions:
                 RecurringTransactionsView(
-                    wallet: wallet,
-                    recurringTransactionManager: recurringTransactionManager
+                    wallet: wallet
                 )
 
             case .budgets:
                 BudgetTabView(
-                    wallet: wallet,
-                    cacheManager: cacheManager
+                    wallet: wallet
                 )
             }
 
         } else {
 
-            WalletSetupView(
-                walletManager: walletManager
-            )
+            WalletSetupView()
         }
     }
 
@@ -915,7 +891,7 @@ struct AppRootView: View {
         // Prepare categories before budget refresh can generate recurring
         // transactions that need to copy their category IDs.
         do {
-            try CategoryManager(context: modelContext).seedDefaultsAndMigrate()
+            try dependencies.categoryManager.seedDefaultsAndMigrate()
         } catch {
             refreshErrorTitle = "Category Setup Failed"
             refreshErrorMessage = "Could not prepare categories: \(error.localizedDescription)"
@@ -927,7 +903,7 @@ struct AppRootView: View {
 
             do {
 
-                _ = try cacheManager.refreshBudget(
+                _ = try dependencies.cacheManager.refreshBudget(
                     for: wallet
                 )
 
@@ -1040,7 +1016,6 @@ private struct WalletSidebarHeader: View {
 
 private struct AppSettingsView: View {
 
-    let walletManager: WalletManager
     @Binding var selectedWalletID: UUID?
     @Environment(\.dismiss) private var dismiss
 #if os(iOS)
@@ -1053,7 +1028,6 @@ private struct AppSettingsView: View {
                 Section {
                     NavigationLink {
                         WalletManagementView(
-                            walletManager: walletManager,
                             selectedWalletID: $selectedWalletID
                         )
                     } label: {

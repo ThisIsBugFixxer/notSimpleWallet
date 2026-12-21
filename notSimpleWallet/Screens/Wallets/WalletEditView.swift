@@ -8,7 +8,8 @@ import SwiftUI
 
 struct WalletEditView: View {
     let wallet: Wallet
-    let walletManager: WalletManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var walletManager: WalletManager { dependencies.walletManager }
 
     @Environment(\.dismiss) private var dismiss
 
@@ -26,9 +27,8 @@ struct WalletEditView: View {
 
     // MARK: - Initialisation
 
-    init(wallet: Wallet, walletManager: WalletManager) {
+    init(wallet: Wallet) {
         self.wallet = wallet
-        self.walletManager = walletManager
 
         _name = State(initialValue: wallet.name)
         _currency = State(initialValue: wallet.currencyCode)

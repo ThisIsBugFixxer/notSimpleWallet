@@ -6,7 +6,8 @@ import SwiftUI
 
 struct WalletSetupView: View {
 
-    let walletManager: WalletManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var walletManager: WalletManager { dependencies.walletManager }
 
     @Environment(\.dismiss) private var dismiss
 

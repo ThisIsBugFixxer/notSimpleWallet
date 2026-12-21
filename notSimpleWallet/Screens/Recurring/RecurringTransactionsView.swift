@@ -3,7 +3,8 @@ import SwiftData
 
 struct RecurringTransactionsView: View {
     let wallet: Wallet
-    let recurringTransactionManager: RecurringTransactionManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var recurringTransactionManager: RecurringTransactionManager { dependencies.recurringTransactionManager }
 
     @Query(sort: \RecurringTransaction.date, order: .reverse)
     private var allRules: [RecurringTransaction]
@@ -15,7 +16,6 @@ struct RecurringTransactionsView: View {
     @State private var showDeleteConfirmation = false
     @State private var showError = false
     @State private var errorMessage = ""
-    @Environment(\.modelContext) private var modelContext
 
     private var walletRules: [RecurringTransaction] {
         allRules.filter { $0.walletID == wallet.id }
@@ -73,7 +73,7 @@ struct RecurringTransactionsView: View {
         }
         .task {
             do {
-                try CategoryManager(context: modelContext).seedDefaultsAndMigrate()
+                try dependencies.categoryManager.seedDefaultsAndMigrate()
             } catch {
                 errorMessage = error.localizedDescription
                 showError = true

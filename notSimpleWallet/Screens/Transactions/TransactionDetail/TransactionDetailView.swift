@@ -29,8 +29,9 @@ private struct TransactionDetailSnapshot {
 
 struct TransactionDetailView: View {
     let transactionID: UUID
-    let transactionManager: TransactionManager
-    let recurringTransactionManager: RecurringTransactionManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var transactionManager: TransactionManager { dependencies.transactionManager }
+    private var recurringTransactionManager: RecurringTransactionManager { dependencies.recurringTransactionManager }
 
     @Environment(\.dismiss) private var dismiss
 
@@ -148,8 +149,6 @@ struct TransactionDetailView: View {
         ) { transaction in
             NavigationStack {
                 AddEditTransactionView(
-                    transactionManager: transactionManager,
-                    recurringTransactionManager: recurringTransactionManager,
                     transaction: transaction
                 )
             }

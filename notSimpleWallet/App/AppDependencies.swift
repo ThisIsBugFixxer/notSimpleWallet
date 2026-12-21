@@ -1,19 +1,22 @@
-
 import Foundation
+import Observation
 import SwiftData
 
+/// Central place where the database and every manager are created.
+///
+/// Created once in `MyApp` and passed down with `.environment(dependencies)`.
+/// Views read it with `@Environment(AppDependencies.self)` instead of
+/// receiving managers through their initialisers or creating their own.
 @MainActor
-final class DataManager {
+@Observable
+final class AppDependencies {
 
     let modelContainer: ModelContainer
-
-    var context: ModelContext {
-        modelContainer.mainContext
-    }
 
     let walletManager: WalletManager
     let transactionManager: TransactionManager
     let recurringTransactionManager: RecurringTransactionManager
+    let categoryManager: CategoryManager
     let cacheManager: CacheManager
 
     init(inMemory: Bool = false) throws {
@@ -47,26 +50,23 @@ final class DataManager {
             context: context
         )
 
-        // Store shared instances
         self.modelContainer = container
         self.cacheManager = cacheManager
 
-        // Initialise WalletManager
         self.walletManager = WalletManager(
             context: context
         )
 
-        // Initialise TransactionManager
         self.transactionManager = TransactionManager(
-            context: context,
-            cacheManager: cacheManager
+            context: context
         )
 
-        // Initialise RecurringTransactionManager
         self.recurringTransactionManager = RecurringTransactionManager(
-            context: context,
-            cacheManager: cacheManager
+            context: context
+        )
+
+        self.categoryManager = CategoryManager(
+            context: context
         )
     }
 }
-

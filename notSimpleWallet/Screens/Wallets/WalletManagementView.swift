@@ -6,7 +6,8 @@ struct WalletManagementView: View {
 
     // MARK: - Properties
 
-    let walletManager: WalletManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var walletManager: WalletManager { dependencies.walletManager }
 
     @Query(sort: \Wallet.createdAt)
     private var wallets: [Wallet]
@@ -124,9 +125,7 @@ struct WalletManagementView: View {
         .sheet(isPresented: $showAddWallet) {
 
             NavigationStack {
-                WalletSetupView(
-                    walletManager: walletManager
-                )
+                WalletSetupView()
             }
         }
         
@@ -134,8 +133,7 @@ struct WalletManagementView: View {
         .sheet(item: $walletToEdit) { wallet in
             NavigationStack {
                 WalletEditView(
-                    wallet: wallet,
-                    walletManager: walletManager
+                    wallet: wallet
                 )
             }
         }

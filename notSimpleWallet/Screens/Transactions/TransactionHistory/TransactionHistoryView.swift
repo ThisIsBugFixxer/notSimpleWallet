@@ -3,8 +3,9 @@ import SwiftData
 
 struct TransactionHistoryView: View {
     let wallet: Wallet
-    let transactionManager: TransactionManager
-    let recurringTransactionManager: RecurringTransactionManager
+    @Environment(AppDependencies.self) private var dependencies
+    private var transactionManager: TransactionManager { dependencies.transactionManager }
+    private var recurringTransactionManager: RecurringTransactionManager { dependencies.recurringTransactionManager }
 
     @Query(sort: \WalletTransaction.date, order: .reverse)
     private var allTransactions: [WalletTransaction]
@@ -61,9 +62,7 @@ struct TransactionHistoryView: View {
         .sheet(item: $selectedTransaction) { transaction in
             NavigationStack {
                 TransactionDetailView(
-                    transactionID: transaction.id,
-                    transactionManager: transactionManager,
-                    recurringTransactionManager: recurringTransactionManager
+                    transactionID: transaction.id
                 )
             }
         }
