@@ -1079,7 +1079,9 @@ private struct AppSettingsView: View {
                 }
 #endif
             }
+#if os(iOS)
             .listStyle(.insetGrouped)
+#endif
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
