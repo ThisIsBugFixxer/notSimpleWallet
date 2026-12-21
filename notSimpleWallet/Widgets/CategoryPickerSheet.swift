@@ -40,7 +40,9 @@ struct CategoryPickerSheet: View {
             .padding(20)
         }
         .navigationTitle("Choose Category")
+#if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+#endif
         .toolbar {
             ToolbarItem(placement: .cancellationAction) {
                 Button("Done") { dismiss() }
