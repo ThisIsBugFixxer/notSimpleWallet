@@ -13,12 +13,16 @@ struct TransactionHistoryView: View {
     @Query(sort: \TransactionCategory.name)
     private var categories: [TransactionCategory]
 
-    @State private var selectedTransaction: WalletTransaction?
+    @State private var selectedTransactionID: SelectedTransactionID?
     @State private var showError = false
     @State private var errorMessage = ""
 
-    private var walletTransactions: [WalletTransaction] {
-        allTransactions.filter { $0.walletID == wallet.id }
+    // Rows hold plain snapshots, never the model objects, so a row that is
+    // still on screen while its transaction is being deleted cannot crash.
+    private var walletTransactions: [TransactionSnapshot] {
+        allTransactions
+            .filter { $0.walletID == wallet.id }
+            .map(TransactionSnapshot.init)
     }
 
     var body: some View {
@@ -32,7 +36,7 @@ struct TransactionHistoryView: View {
             } else {
                 ForEach(walletTransactions) { transaction in
                     Button {
-                        selectedTransaction = transaction
+                        selectedTransactionID = SelectedTransactionID(id: transaction.id)
                     } label: {
                         TransactionRow(
                             transaction: transaction,
@@ -59,10 +63,10 @@ struct TransactionHistoryView: View {
             }
         }
         .navigationTitle("Transactions")
-        .sheet(item: $selectedTransaction) { transaction in
+        .sheet(item: $selectedTransactionID) { selected in
             NavigationStack {
                 TransactionDetailView(
-                    transactionID: transaction.id
+                    transactionID: selected.id
                 )
             }
         }
@@ -73,7 +77,7 @@ struct TransactionHistoryView: View {
         }
     }
 
-    private func resolvedCategory(for transaction: WalletTransaction) -> TransactionCategory? {
+    private func resolvedCategory(for transaction: TransactionSnapshot) -> TransactionCategory? {
         if let id = transaction.categoryID,
            let match = categories.first(where: { $0.id == id }) {
             return match
@@ -83,8 +87,11 @@ struct TransactionHistoryView: View {
         }
     }
 
-    private func deleteTransaction(_ transaction: WalletTransaction) {
+    private func deleteTransaction(_ snapshot: TransactionSnapshot) {
         do {
+            guard let transaction = try transactionManager.fetchTransaction(id: snapshot.id) else {
+                throw TransactionManagerError.transactionNotFound
+            }
             try transactionManager.deleteTransaction(transaction)
         } catch {
             errorMessage = error.localizedDescription
@@ -93,8 +100,12 @@ struct TransactionHistoryView: View {
     }
 }
 
+private struct SelectedTransactionID: Identifiable {
+    let id: UUID
+}
+
 private struct TransactionRow: View {
-    let transaction: WalletTransaction
+    let transaction: TransactionSnapshot
     let category: TransactionCategory?
     let currencyCode: String
 

@@ -1,30 +1,6 @@
 import SwiftUI
 import SwiftData
 
-// MARK: - Transaction Snapshot
-
-private struct TransactionDetailSnapshot {
-    let id: UUID
-    let amount: Decimal
-    let date: Date
-    let category: SpendingCategory
-    let categoryID: UUID?
-    let note: String
-    let walletID: UUID
-    let origin: TransactionOrigin
-
-    init(_ transaction: WalletTransaction) {
-        id = transaction.id
-        amount = transaction.amount
-        date = transaction.date
-        category = transaction.category
-        categoryID = transaction.categoryID
-        note = transaction.note
-        walletID = transaction.walletID
-        origin = transaction.origin
-    }
-}
-
 // MARK: - Transaction Detail View
 
 struct TransactionDetailView: View {
@@ -41,7 +17,7 @@ struct TransactionDetailView: View {
     @Query(sort: \TransactionCategory.name)
     private var categories: [TransactionCategory]
 
-    @State private var details: TransactionDetailSnapshot?
+    @State private var details: TransactionSnapshot?
     @State private var transactionToEdit: WalletTransaction?
     @State private var showDeleteConfirmation = false
     @State private var showError = false
@@ -180,7 +156,7 @@ struct TransactionDetailView: View {
                 dismiss()
                 return
             }
-            details = TransactionDetailSnapshot(transaction)
+            details = TransactionSnapshot(transaction)
         } catch {
             errorMessage = error.localizedDescription
             showError = true
