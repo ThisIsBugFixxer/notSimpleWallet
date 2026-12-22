@@ -112,7 +112,7 @@ final class RecurringTransactionGenerator {
             if let existingTransaction {
                 // Recovery path: the transaction exists, but lastGeneratedDate
                 // was not advanced. Repair both pieces of state in one save.
-                try context.transaction {
+                try context.saveChanges {
                     rule.lastGeneratedDate = occurrenceDate
                 }
 
@@ -138,7 +138,7 @@ final class RecurringTransactionGenerator {
             )
 
             // The transaction and its generation marker are committed together.
-            try context.transaction {
+            try context.saveChanges {
                 context.insert(newTransaction)
                 rule.lastGeneratedDate = occurrenceDate
             }

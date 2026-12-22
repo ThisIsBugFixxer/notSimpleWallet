@@ -90,7 +90,7 @@ final class RecurringTransactionManager {
 
         // Save the rule, optional first transaction and generation marker
         // together so they cannot be left partially written.
-        try context.transaction {
+        try context.saveChanges {
             context.insert(rule)
 
             if let firstTransaction {
