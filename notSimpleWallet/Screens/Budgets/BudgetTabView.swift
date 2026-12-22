@@ -5,8 +5,6 @@
 //  Created by Priyam Mehta on 14/12/2026.
 //
 
-
-
 import SwiftUI
 import SwiftData
 
@@ -24,62 +22,19 @@ struct BudgetTabView: View {
     @State private var showError = false
     @State private var errorMessage = ""
 
-    private var currentPeriod: BudgetPeriod? {
-
-        BudgetPeriodCalculator.currentPeriod(
-            containing: Date(),
-            startDay: wallet.periodStartDay
+    // All calculations live in BudgetScreenCalculator.
+    private var currentFigures: BudgetScreenFigures {
+        BudgetScreenCalculator.figures(
+            wallet: wallet,
+            summaries: allSummaries
         )
     }
 
-    private var currentSummary: BudgetSummary? {
-
-        guard let period = currentPeriod else {
-            return nil
-        }
-
-        let startDate = Calendar.current.startOfDay(
-            for: period.startDate
-        )
-
-        return allSummaries.first {
-            $0.walletID == wallet.id &&
-            $0.periodStartDate == startDate
-        }
-    }
-
-    private var budgetAmount: Decimal {
-        currentSummary?.budgetAmount ?? wallet.budgetAmount
-    }
-
-    private var expenses: Decimal {
-        currentSummary?.totalExpenses ?? .zero
-    }
-
-    private var income: Decimal {
-        currentSummary?.totalIncome ?? .zero
-    }
-
-    private var netSpending: Decimal {
-        currentSummary?.netSpending ?? (expenses - income)
-    }
-
-    private var remainingBudget: Decimal {
-        currentSummary?.remainingBudget ?? (budgetAmount - netSpending)
-    }
-
-    private var usageRatio: Double {
-
-        guard budgetAmount > 0 else {
-            return 0
-        }
-
-        return NSDecimalNumber(
-            decimal: netSpending / budgetAmount
-        ).doubleValue
-    }
+    private var currencyCode: String { wallet.currencyCode.rawValue }
 
     var body: some View {
+
+        let figures = currentFigures
 
         ScrollView {
 
@@ -96,44 +51,12 @@ struct BudgetTabView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                // Remaining budget
-                VStack(alignment: .leading, spacing: 12) {
-
-                    Text("Remaining Budget")
-                        .font(.headline)
-                        .foregroundStyle(.secondary)
-
-                    Text(formattedMoney(remainingBudget))
-                        .font(.system(
-                            size: 40,
-                            weight: .bold,
-                            design: .rounded
-                        ))
-                        .foregroundStyle(
-                            remainingBudget >= 0 ? Color.green : Color.red
-                        )
-
-                    ProgressView(
-                        value: min(max(usageRatio, 0), 1)
-                    )
-                    .tint(remainingBudget >= 0 ? .green : .red)
-
-                    HStack {
-
-                        Text("\(Int((usageRatio * 100).rounded()))% used")
-
-                        Spacer()
-
-                        Text("Budget: \(formattedMoney(budgetAmount))")
-                    }
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                }
-                .padding(24)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(
-                    .regularMaterial,
-                    in: RoundedRectangle(cornerRadius: 24)
+                RemainingBudgetCard(
+                    currencyCode: currencyCode,
+                    remainingBudget: figures.remainingBudget,
+                    budgetAmount: figures.budgetAmount,
+                    usageRatio: figures.usageRatio,
+                    usagePercentage: figures.usagePercentage
                 )
 
                 // Financial figures
@@ -145,64 +68,42 @@ struct BudgetTabView: View {
                     spacing: 16
                 ) {
 
-                    metricCard(
+                    BudgetMetricCard(
                         title: "Total Expenses",
-                        amount: expenses,
+                        amount: figures.expenses,
                         icon: "arrow.up.right",
-                        color: .primary
+                        color: .primary,
+                        currencyCode: currencyCode
                     )
 
-                    metricCard(
+                    BudgetMetricCard(
                         title: "Total Income",
-                        amount: income,
+                        amount: figures.income,
                         icon: "arrow.down.left",
-                        color: .green
+                        color: .green,
+                        currencyCode: currencyCode
                     )
 
-                    metricCard(
+                    BudgetMetricCard(
                         title: "Net Spending",
-                        amount: netSpending,
+                        amount: figures.netSpending,
                         icon: "chart.line.uptrend.xyaxis",
-                        color: .primary
+                        color: .primary,
+                        currencyCode: currencyCode
                     )
 
-                    metricCard(
+                    BudgetMetricCard(
                         title: "Total Budget",
-                        amount: budgetAmount,
+                        amount: figures.budgetAmount,
                         icon: "wallet.bifold",
-                        color: .primary
+                        color: .primary,
+                        currencyCode: currencyCode
                     )
                 }
 
                 // Period information
-                if let period = currentPeriod {
-
-                    VStack(alignment: .leading, spacing: 8) {
-
-                        Text("Financial Period")
-                            .font(.headline)
-
-                        LabeledContent(
-                            "Starts",
-                            value: period.startDate.formatted(
-                                date: .long,
-                                time: .omitted
-                            )
-                        )
-
-                        LabeledContent(
-                            "Ends",
-                            value: period.endDate.formatted(
-                                date: .long,
-                                time: .omitted
-                            )
-                        )
-                    }
-                    .padding(20)
-                    .background(
-                        .regularMaterial,
-                        in: RoundedRectangle(cornerRadius: 20)
-                    )
+                if let period = figures.period {
+                    FinancialPeriodCard(period: period)
                 }
             }
             .padding(24)
@@ -214,7 +115,7 @@ struct BudgetTabView: View {
             refreshBudget()
         }
 
-        .onChange(of: currentSummary?.isDirty) { _, isDirty in
+        .onChange(of: figures.summary?.isDirty) { _, isDirty in
             if isDirty == true {
                 refreshBudget()
             }
@@ -234,49 +135,6 @@ struct BudgetTabView: View {
         } message: {
             Text(errorMessage)
         }
-    }
-
-    // MARK: - Metric Card
-
-    private func metricCard(
-        title: String,
-        amount: Decimal,
-        icon: String,
-        color: Color
-    ) -> some View {
-
-        VStack(alignment: .leading, spacing: 12) {
-
-            Image(systemName: icon)
-                .font(.title3)
-                .foregroundStyle(color)
-
-            Text(title)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-
-            Text(formattedMoney(amount))
-                .font(.title2)
-                .fontWeight(.bold)
-                .monospacedDigit()
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, minHeight: 125, alignment: .leading)
-        .background(
-            .regularMaterial,
-            in: RoundedRectangle(cornerRadius: 20)
-        )
-    }
-
-    // MARK: - Currency Formatting
-
-    private func formattedMoney(_ amount: Decimal) -> String {
-
-        amount.formatted(
-            .currency(code: wallet.currencyCode.rawValue)
-        )
     }
 
     // MARK: - Refresh Budget

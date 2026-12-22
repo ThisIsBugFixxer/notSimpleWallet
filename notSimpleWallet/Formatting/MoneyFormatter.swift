@@ -14,4 +14,11 @@ enum MoneyFormatter {
                 .precision(.fractionLength(0))
         )
     }
+
+    /// Formats an amount in the given currency with its normal decimal places.
+    static func fullAmount(_ amount: Decimal, currencyCode: String) -> String {
+        amount.formatted(
+            .currency(code: currencyCode)
+        )
+    }
 }
