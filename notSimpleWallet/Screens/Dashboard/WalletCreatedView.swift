@@ -47,348 +47,32 @@ struct WalletCreatedView: View {
 
 
 
-    // MARK: - Current Financial Period
+    // MARK: - Dashboard Figures
 
-
-
-    private var currentPeriod: BudgetPeriod? {
-
-
-
-        BudgetPeriodCalculator.currentPeriod(
-
-            containing: Date(),
-
-            startDay: wallet.periodStartDay
-
+    // All calculations live in DashboardCalculator.
+    private var figures: DashboardFigures {
+        DashboardCalculator.figures(
+            wallet: wallet,
+            transactions: allTransactions,
+            categories: categories,
+            budgetSummaries: allBudgetSummaries
         )
-
     }
 
+    private var currentSummary: BudgetSummary? { figures.summary }
+    private var currentPeriodLabel: String { figures.periodLabel }
+    private var budgetAmount: Decimal { figures.budgetAmount }
+    private var totalExpenses: Decimal { figures.totalExpenses }
+    private var totalIncome: Decimal { figures.totalIncome }
+    private var remainingBudget: Decimal { figures.remainingBudget }
+    private var usageRatio: Double { figures.usageRatio }
+    private var usagePercentage: Int { figures.usagePercentage }
+    private var categoryTotals: [CategoryTotal] { figures.categoryTotals }
+    private var recentTransactions: [WalletTransaction] { figures.recentTransactions }
 
-
-    private var currentPeriodTransactions: [WalletTransaction] {
-
-
-
-        guard let period = currentPeriod else {
-
-            return []
-
-        }
-
-
-
-        let calendar = Calendar.current
-
-
-
-        let startDate = calendar.startOfDay(
-
-            for: period.startDate
-
-        )
-
-
-
-        guard let endDateExclusive = calendar.date(
-
-            byAdding: .day,
-
-            value: 1,
-
-            to: calendar.startOfDay(for: period.endDate)
-
-        ) else {
-
-            return []
-
-        }
-
-
-
-        return allTransactions
-            .filter { transaction in
-                transaction.walletID == wallet.id &&
-                transaction.date >= startDate &&
-                transaction.date < endDateExclusive
-            }
-            .sorted { $0.date > $1.date }
-
-    }
-
-
-
-    private var currentPeriodLabel: String {
-
-
-
-        guard let period = currentPeriod else {
-
-            return "Current period"
-
-        }
-
-
-
-        return "\(period.startDate.formatted(date: .abbreviated, time: .omitted)) – \(period.endDate.formatted(date: .abbreviated, time: .omitted))"
-
-    }
-
-
-
-    // MARK: - Current Budget Summary
-
-
-
-    private var currentSummary: BudgetSummary? {
-
-
-
-        guard let period = currentPeriod else {
-
-            return nil
-
-        }
-
-
-
-        let periodStart = Calendar.current.startOfDay(
-
-            for: period.startDate
-
-        )
-
-
-
-        return allBudgetSummaries.first {
-
-            $0.walletID == wallet.id &&
-
-            $0.periodStartDate == periodStart
-
-        }
-
-    }
-
-
-
-    private var hasFreshSummary: Bool {
-
-
-
-        guard let summary = currentSummary else {
-
-            return false
-
-        }
-
-
-
-        return !summary.isDirty
-
-    }
-
-
-
-    // MARK: - Budget Figures
-
-
-
-    private var budgetAmount: Decimal {
-
-
-
-        if hasFreshSummary, let summary = currentSummary {
-
-            return summary.budgetAmount
-
-        }
-
-
-
-        return wallet.budgetAmount
-
-    }
-
-
-
-    private var totalExpenses: Decimal {
-
-
-
-        if hasFreshSummary, let summary = currentSummary {
-
-            return summary.totalExpenses
-
-        }
-
-
-
-        return currentPeriodTransactions.reduce(Decimal.zero) {
-
-            total, transaction in
-
-
-
-            transaction.amount < 0
-
-                ? total - transaction.amount
-
-                : total
-
-        }
-
-    }
-
-
-
-    private var totalIncome: Decimal {
-
-
-
-        if hasFreshSummary, let summary = currentSummary {
-
-            return summary.totalIncome
-
-        }
-
-
-
-        return currentPeriodTransactions.reduce(Decimal.zero) {
-
-            total, transaction in
-
-
-
-            transaction.amount > 0
-
-                ? total + transaction.amount
-
-                : total
-
-        }
-
-    }
-
-
-
-    private var netSpending: Decimal {
-
-
-
-        if hasFreshSummary, let summary = currentSummary {
-
-            return summary.netSpending
-
-        }
-
-
-
-        return totalExpenses - totalIncome
-
-    }
-
-
-
-    private var remainingBudget: Decimal {
-
-
-
-        if hasFreshSummary, let summary = currentSummary {
-
-            return summary.remainingBudget
-
-        }
-
-
-
-        return budgetAmount - netSpending
-
-    }
-
-
-
-    private var usageRatio: Double {
-
-
-
-        guard budgetAmount > 0 else {
-
-            return 0
-
-        }
-
-
-
-        return NSDecimalNumber(
-
-            decimal: netSpending / budgetAmount
-
-        ).doubleValue
-
-    }
-
-
-
-    private var usagePercentage: Int {
-
-
-
-        Int((usageRatio * 100).rounded())
-
-    }
-
-
-
-    // MARK: - Spending Categories
-
-    private var categoryTotals: [CategoryTotal] {
-        let expenseTransactions = currentPeriodTransactions.filter { $0.amount < 0 }
-
-        return categories.compactMap { category in
-            let matchingTransactions = expenseTransactions.filter { transaction in
-                if transaction.categoryID == category.id {
-                    return true
-                }
-
-                // Compatibility for any older records not yet linked to a category ID.
-                return transaction.categoryID == nil &&
-                    transaction.category.rawValue.caseInsensitiveCompare(category.name) == .orderedSame
-            }
-
-            let amount = matchingTransactions.reduce(Decimal.zero) { total, transaction in
-                total - transaction.amount
-            }
-
-            guard amount > 0 else { return nil }
-            return CategoryTotal(category: category, amount: amount)
-        }
-        .sorted { $0.amount > $1.amount }
-    }
-
-    /// Resolves the current user-defined category name for a transaction.
     private func categoryName(for transaction: WalletTransaction) -> String {
-        guard let categoryID = transaction.categoryID else {
-            return transaction.category.rawValue
-        }
-        return categories.first(where: { $0.id == categoryID })?.name
-            ?? transaction.category.rawValue
+        DashboardCalculator.categoryName(for: transaction, categories: categories)
     }
-
-    // MARK: - Recent Transactions
-
-
-
-    private var recentTransactions: [WalletTransaction] {
-
-
-
-        Array(currentPeriodTransactions.prefix(6))
-
-    }
-
-
 
     // MARK: - Main View
 
@@ -804,7 +488,7 @@ struct WalletCreatedView: View {
 
                                 .foregroundStyle(
 
-                                    categoryColor(for: item.category)
+                                    item.category.displayColor
 
                                 )
 
@@ -856,7 +540,7 @@ struct WalletCreatedView: View {
 
                                     .fill(
 
-                                        categoryColor(for: item.category)
+                                        item.category.displayColor
 
                                     )
 
@@ -1247,42 +931,11 @@ struct WalletCreatedView: View {
 
 
 
-    // MARK: - Category Colours
-
-    private func categoryColor(for category: TransactionCategory) -> Color {
-        let hex = category.colorHex.trimmingCharacters(
-            in: CharacterSet.alphanumerics.inverted
-        )
-
-        guard let value = UInt64(hex, radix: 16) else { return .gray }
-
-        return Color(
-            red: Double((value >> 16) & 0xFF) / 255,
-            green: Double((value >> 8) & 0xFF) / 255,
-            blue: Double(value & 0xFF) / 255
-        )
-    }
-
     // MARK: - Currency Formatting
 
-
-
     private func formattedMoney(_ amount: Decimal) -> String {
-
-
-
-        var sourceAmount = amount
-        var roundedAmount = Decimal.zero
-        NSDecimalRound(&roundedAmount, &sourceAmount, 0, .plain)
-
-        return roundedAmount.formatted(
-            .currency(code: wallet.currencyCode.rawValue)
-                .precision(.fractionLength(0))
-        )
-
+        MoneyFormatter.wholeAmount(amount, currencyCode: wallet.currencyCode.rawValue)
     }
-
-
 
     // MARK: - Refresh Budget
 
@@ -1316,21 +969,4 @@ struct WalletCreatedView: View {
 
     }
 
-}
-
-
-
-// MARK: - Category Total
-
-
-
-private struct CategoryTotal: Identifiable {
-    let category: TransactionCategory
-    let amount: Decimal
-
-    var id: UUID { category.id }
-
-    var doubleAmount: Double {
-        NSDecimalNumber(decimal: amount).doubleValue
-    }
 }
