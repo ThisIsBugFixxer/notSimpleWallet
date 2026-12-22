@@ -6,13 +6,8 @@ struct SelectedSectionView: View {
     let activeWallet: Wallet?
 
     @Environment(AppRouter.self) private var router
-    @Environment(AppDependencies.self) private var dependencies
 
     var body: some View {
-
-        // Changes whenever the budget was recalculated after a data change,
-        // so the figure screens are rebuilt and read the new values.
-        let budgetRevision = dependencies.cacheManager.revision
 
         if let wallet = activeWallet {
 
@@ -22,7 +17,6 @@ struct SelectedSectionView: View {
                 DashboardView(
                     wallet: wallet
                 )
-                .id(budgetRevision)
 
             case .transactions:
                 TransactionHistoryView(
@@ -38,7 +32,6 @@ struct SelectedSectionView: View {
                 BudgetTabView(
                     wallet: wallet
                 )
-                .id(budgetRevision)
             }
 
         } else {

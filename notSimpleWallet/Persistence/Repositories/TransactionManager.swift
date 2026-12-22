@@ -47,7 +47,6 @@ final class TransactionManager {
         context.insert(transaction)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()
-        cacheManager?.refreshAfterChange(walletID: walletID)
         return transaction
     }
 
@@ -177,11 +176,6 @@ final class TransactionManager {
 
         // Keep the original origin and recurring-rule reference.
         try context.save()
-
-        cacheManager?.refreshAfterChange(walletID: previousWalletID)
-        if previousWalletID != walletID {
-            cacheManager?.refreshAfterChange(walletID: walletID)
-        }
     }
 
     // MARK: - Delete
@@ -195,7 +189,6 @@ final class TransactionManager {
         context.delete(storedTransaction)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()
-        cacheManager?.refreshAfterChange(walletID: walletID)
     }
 
     // MARK: - Validation

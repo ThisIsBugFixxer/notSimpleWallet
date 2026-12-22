@@ -8,7 +8,6 @@
 
 
 import Foundation
-import Observation
 import SwiftData
 
 // MARK: - Cache Key
@@ -21,18 +20,13 @@ private struct BudgetSummaryCacheKey: Hashable {
 // MARK: - Cache Manager
 
 @MainActor
-@Observable
 final class CacheManager {
 
-    /// Increases every time the budget has been recalculated after a data
-    /// change. Screens read it so they redraw with the new figures.
-    private(set) var revision = 0
-
-    @ObservationIgnored private let context: ModelContext
-    @ObservationIgnored private let budgetCalculator: BudgetCalculator
+    private let context: ModelContext
+    private let budgetCalculator: BudgetCalculator
 
     // In-memory cache of budget summaries.
-    @ObservationIgnored private var memoryCache: [BudgetSummaryCacheKey: BudgetSummary] = [:]
+    private var memoryCache: [BudgetSummaryCacheKey: BudgetSummary] = [:]
 
     init(context: ModelContext) {
         self.context = context
@@ -127,26 +121,6 @@ final class CacheManager {
         memoryCache[key] = summary
 
         return summary
-    }
-
-    // MARK: - Refresh After A Data Change
-
-    /// Recalculates a wallet's budget right after its transactions changed
-    /// (and were saved), then tells observing screens to redraw.
-    ///
-    /// A failure is not fatal: the summary stays marked as outdated and is
-    /// rebuilt the next time a screen asks for it.
-    func refreshAfterChange(walletID: UUID) {
-
-        let descriptor = FetchDescriptor<Wallet>(
-            predicate: #Predicate { $0.id == walletID }
-        )
-
-        if let wallet = try? context.fetch(descriptor).first {
-            _ = try? refreshBudget(for: wallet)
-        }
-
-        revision += 1
     }
 
     // MARK: - Invalidate Cache

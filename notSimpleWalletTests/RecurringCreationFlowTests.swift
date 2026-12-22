@@ -49,8 +49,6 @@ final class RecurringCreationFlowTests: XCTestCase {
 
     func testMonthlyRecurringRuleCreatedForCurrentPeriodAppearsInDashboardFigures() throws {
         let (dependencies, wallet) = try makeDependencies()
-        let revisionBefore = dependencies.cacheManager.revision
-
         _ = try dependencies.recurringTransactionManager.createRecurringRule(
             amount: 25,
             direction: .expense,
@@ -66,12 +64,10 @@ final class RecurringCreationFlowTests: XCTestCase {
 
         XCTAssertEqual(transactions.count, 1, "The first occurrence should be created immediately")
         XCTAssertEqual(transactions.first?.origin, .recurring)
-        XCTAssertGreaterThan(dependencies.cacheManager.revision, revisionBefore)
 
         let figures = try dashboardFigures(dependencies, wallet: wallet)
         XCTAssertEqual(figures.periodTransactions.count, 1)
         XCTAssertEqual(figures.totalExpenses, 25)
-        XCTAssertFalse(figures.summary?.isDirty ?? false)
     }
 
     func testDailyAndWeeklyRulesAppearInDashboardFigures() throws {
