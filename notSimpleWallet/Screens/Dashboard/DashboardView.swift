@@ -178,6 +178,15 @@ struct DashboardView: View {
 
         }
 
+        // Refresh when a transaction is added or removed, even if the
+        // budget summary was not seen changing.
+
+        .onChange(of: allTransactions.count) {
+
+            refreshBudget()
+
+        }
+
         // Refresh when another screen invalidates the budget.
 
         .onChange(of: currentSummary?.isDirty) { _, isDirty in

@@ -88,9 +88,7 @@ struct CategorySymbolPickerView: View {
         }
         .searchable(text: $searchText, prompt: "Search SF Symbols")
         .navigationTitle("Choose Icon")
-#if os(iOS)
-        .navigationBarTitleDisplayMode(.inline)
-#endif
+        .inlineNavigationTitle()
         .task {
             guard symbolCatalog == nil else { return }
             do {
