@@ -63,7 +63,8 @@ final class AppDependencies {
         )
 
         self.recurringTransactionManager = RecurringTransactionManager(
-            context: context
+            context: context,
+            cacheManager: cacheManager
         )
 
         self.categoryManager = CategoryManager(
