@@ -21,4 +21,12 @@ enum MoneyFormatter {
             .currency(code: currencyCode)
         )
     }
+
+    /// Formats a signed amount as "+£1.00" or "-£1.00".
+    static func signedAmount(_ amount: Decimal, currencyCode: String) -> String {
+        let isExpense = amount < 0
+        let absolute = isExpense ? -amount : amount
+        let formatted = fullAmount(absolute, currencyCode: currencyCode)
+        return isExpense ? "-\(formatted)" : "+\(formatted)"
+    }
 }

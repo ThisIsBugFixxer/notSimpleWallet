@@ -65,4 +65,21 @@ enum TransactionCategoryResolver {
         }?.id ?? categories.first(where: \.isPermanent)?.id
             ?? categories.first?.id
     }
+
+    /// The category a record belongs to: matched by ID, then by legacy name.
+    static func matchingCategory(
+        categoryID: UUID?,
+        legacyName: String,
+        categories: [TransactionCategory]
+    ) -> TransactionCategory? {
+
+        if let categoryID,
+           let match = categories.first(where: { $0.id == categoryID }) {
+            return match
+        }
+
+        return categories.first {
+            $0.name.caseInsensitiveCompare(legacyName) == .orderedSame
+        }
+    }
 }

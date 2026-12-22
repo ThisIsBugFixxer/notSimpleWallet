@@ -33,26 +33,11 @@ struct TransactionDetailView: View {
     private var transactionCategory: TransactionCategory? {
         guard let details else { return nil }
 
-        if let categoryID = details.categoryID,
-           let match = categories.first(where: { $0.id == categoryID }) {
-            return match
-        }
-
-        return categories.first {
-            $0.name.caseInsensitiveCompare(details.category.rawValue) == .orderedSame
-        }
-    }
-
-    // MARK: - Formatted Amount
-
-    private var formattedAmount: String {
-        guard let details else { return "" }
-
-        let isExpense = details.amount < 0
-        let amount = isExpense ? -details.amount : details.amount
-        let currencyCode = transactionWallet?.currencyCode.rawValue ?? "GBP"
-        let formatted = amount.formatted(.currency(code: currencyCode))
-        return isExpense ? "-\(formatted)" : "+\(formatted)"
+        return TransactionCategoryResolver.matchingCategory(
+            categoryID: details.categoryID,
+            legacyName: details.category.rawValue,
+            categories: categories
+        )
     }
 
     // MARK: - Main View
@@ -60,59 +45,14 @@ struct TransactionDetailView: View {
     var body: some View {
         Group {
             if let details {
-                Form {
-                    Section("Transaction Details") {
-                        LabeledContent("Amount") {
-                            Text(formattedAmount)
-                                .fontWeight(.semibold)
-                        }
-
-                        LabeledContent("Category") {
-                            HStack(spacing: 8) {
-                                if let transactionCategory {
-                                    CategoryIconView(category: transactionCategory, size: 24)
-                                    Text(transactionCategory.name)
-                                } else {
-                                    Text(details.category.rawValue)
-                                }
-                            }
-                        }
-
-                        LabeledContent("Date") {
-                            Text(details.date.formatted(date: .long, time: .omitted))
-                        }
-
-                        LabeledContent(
-                            "Wallet",
-                            value: transactionWallet?.name ?? "Unknown"
-                        )
-
-                        LabeledContent(
-                            "Origin",
-                            value: details.origin == .manual ? "Manual" : "Recurring"
-                        )
-                    }
-
-                    if !details.note.isEmpty {
-                        Section("Note") {
-                            Text(details.note)
-                        }
-                    }
-
-                    Section("Actions") {
-                        Button {
-                            openEditTransaction()
-                        } label: {
-                            Label("Edit Transaction", systemImage: "pencil")
-                        }
-
-                        Button(role: .destructive) {
-                            showDeleteConfirmation = true
-                        } label: {
-                            Label("Delete Transaction", systemImage: "trash")
-                        }
-                    }
-                }
+                TransactionDetailsForm(
+                    transaction: details,
+                    category: transactionCategory,
+                    walletName: transactionWallet?.name ?? "Unknown",
+                    currencyCode: transactionWallet?.currencyCode.rawValue ?? "GBP",
+                    onEdit: openEditTransaction,
+                    onDelete: { showDeleteConfirmation = true }
+                )
             } else {
                 ProgressView("Loading Transaction…")
             }

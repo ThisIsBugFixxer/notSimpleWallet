@@ -3,7 +3,7 @@ import SwiftUI
 /// One transaction line: direction icon, title, category/date and signed amount.
 struct TransactionRowView: View {
 
-    let transaction: WalletTransaction
+    let transaction: TransactionSnapshot
     let categoryName: String
     let currencyCode: String
 

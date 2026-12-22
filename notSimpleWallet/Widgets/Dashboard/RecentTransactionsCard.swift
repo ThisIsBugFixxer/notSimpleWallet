@@ -9,6 +9,9 @@ struct RecentTransactionsCard: View {
 
     var body: some View {
 
+        // Snapshots keep rows safe if a transaction is deleted while on screen.
+        let rows = transactions.map(TransactionSnapshot.init)
+
         VStack(alignment: .leading, spacing: 16) {
 
             HStack {
@@ -23,7 +26,7 @@ struct RecentTransactionsCard: View {
                     .foregroundStyle(.secondary)
             }
 
-            if transactions.isEmpty {
+            if rows.isEmpty {
 
                 ContentUnavailableView(
                     "No Transactions",
@@ -36,7 +39,7 @@ struct RecentTransactionsCard: View {
 
             } else {
 
-                ForEach(transactions, id: \.id) { transaction in
+                ForEach(rows) { transaction in
 
                     TransactionRowView(
                         transaction: transaction,
@@ -47,7 +50,7 @@ struct RecentTransactionsCard: View {
                         currencyCode: currencyCode
                     )
 
-                    if transaction.id != transactions.last?.id {
+                    if transaction.id != rows.last?.id {
 
                         Divider()
                     }
