@@ -11,11 +11,6 @@ struct AddEditTransactionView: View {
     let onClose: (() -> Void)?
 
     @Environment(\.dismiss) private var dismiss
-    @Environment(\.horizontalSizeClass) private var horizontalSizeClass
-
-#if os(iOS)
-    @AppStorage("categoryPickerPosition") private var categoryPickerPosition = "right"
-#endif
 
     @Query(sort: \Wallet.createdAt)
     private var wallets: [Wallet]
@@ -92,47 +87,28 @@ struct AddEditTransactionView: View {
         wallets.first { $0.id == selectedWalletID }
     }
 
+    private var legacyName: String {
+        TransactionCategoryResolver.legacyName(
+            recurringTransaction: recurringTransaction,
+            transaction: transaction
+        )
+    }
+
     private var sortedCategories: [TransactionCategory] {
-        categories.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        TransactionCategoryResolver.sortedByName(categories)
     }
 
     private var favouriteCategories: [TransactionCategory] {
-        categories
-            .filter(\.isFavourite)
-            .sorted { $0.favouriteOrder < $1.favouriteOrder }
-            .prefix(4)
-            .map { $0 }
+        TransactionCategoryResolver.favourites(categories)
     }
 
     private var selectedCategory: TransactionCategory? {
-        if let selectedCategoryID,
-           let category = categories.first(where: { $0.id == selectedCategoryID }) {
-            return category
-        }
-
-        let legacyName = recurringTransaction?.category.rawValue
-            ?? transaction?.category.rawValue
-            ?? "Other"
-
-        return categories.first {
-            $0.name.caseInsensitiveCompare(legacyName) == .orderedSame
-        } ?? categories.first(where: \.isPermanent)
-            ?? categories.first
+        TransactionCategoryResolver.selectedCategory(
+            selectedID: selectedCategoryID,
+            legacyName: legacyName,
+            categories: categories
+        )
     }
-
-    private var legacyCategory: SpendingCategory {
-        SpendingCategory.legacyValue(for: selectedCategory?.name ?? "Other")
-    }
-
-#if os(iOS)
-    private var categoryPickerAlignment: Alignment {
-        switch categoryPickerPosition {
-        case "left": .leading
-        case "centre": .center
-        default: .trailing
-        }
-    }
-#endif
 
     // MARK: - Main View
 
@@ -157,34 +133,19 @@ struct AddEditTransactionView: View {
                 }
 
                 TextField("0.00", text: $amountText)
-#if os(iOS)
-                    .keyboardType(.decimalPad)
-#endif
+                    .decimalKeyboard()
 
                 // Four favourite category circles directly below the amount.
-                favouriteCategoryShortcuts
+                FavouriteCategoryShortcuts(
+                    favourites: favouriteCategories,
+                    selectedCategoryID: selectedCategoryID,
+                    onSelect: { selectedCategoryID = $0.id },
+                    onAdd: { showCategoryPicker = true }
+                )
 
-                Button {
+                CategorySelectionRow(category: selectedCategory) {
                     showCategoryPicker = true
-                } label: {
-                    HStack {
-                        if let selectedCategory {
-                            CategoryIconView(category: selectedCategory, size: 24)
-                            Text(selectedCategory.name)
-                        } else {
-                            Image(systemName: "tag.fill")
-                            Text("Choose Category")
-                        }
-                        Spacer()
-                        Text("Choose Category")
-                            .foregroundStyle(.secondary)
-                        Image(systemName: "chevron.right")
-                            .font(.caption.weight(.semibold))
-                            .foregroundStyle(.tertiary)
-                    }
-                    .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
 
                 DatePicker("Date", selection: $date, displayedComponents: .date)
 
@@ -199,31 +160,11 @@ struct AddEditTransactionView: View {
             }
 
             if transaction == nil && recurringTransaction == nil {
-                Section("Recurring") {
-                    Toggle("Make Recurring", isOn: $makeRecurring)
-
-                    if makeRecurring {
-                        Picker("Frequency", selection: $frequency) {
-                            ForEach(Frequency.allCases) { item in
-                                Text(item.rawValue.capitalized).tag(item)
-                            }
-                        }
-
-                        Picker("Starts", selection: $recurrenceStartOption) {
-                            ForEach(RecurrenceStartOption.allCases) { option in
-                                Text(option.title(for: frequency)).tag(option)
-                            }
-                        }
-
-                        Text(
-                            recurrenceStartOption == .currentPeriod
-                                ? "The first transaction is added now, using its scheduled date."
-                                : "The first transaction is added when the selected period begins."
-                        )
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
-                    }
-                }
+                RecurrenceSection(
+                    makeRecurring: $makeRecurring,
+                    frequency: $frequency,
+                    startOption: $recurrenceStartOption
+                )
             }
 
             if wallets.isEmpty {
@@ -240,70 +181,15 @@ struct AddEditTransactionView: View {
             }
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button {
+            SaveTransactionBar(isDisabled: wallets.isEmpty) {
                 saveTransaction()
-            } label: {
-                Text("Save Transaction")
-                    .font(.headline)
-                    .foregroundStyle(.white)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 15)
-                    .background(Color.accentColor, in: Capsule())
-            }
-            .buttonStyle(.plain)
-            .disabled(wallets.isEmpty)
-            .padding(.horizontal, 20)
-            .padding(.top, 12)
-            .padding(.bottom, 8)
-            .background(.regularMaterial)
-        }
-        .sheet(isPresented: categoryPickerSheetBinding) {
-            NavigationStack {
-                CategoryPickerSheet(
-                    categories: sortedCategories,
-                    selectedCategoryID: $selectedCategoryID
-                )
-            }
-            .presentationDetents([.medium, .large])
-            .presentationDragIndicator(.visible)
-        }
-#if os(iOS)
-        .overlay {
-            if showCategoryPicker && horizontalSizeClass == .regular {
-                GeometryReader { geometry in
-                    ZStack {
-                        Color.black.opacity(0.12)
-                            .ignoresSafeArea()
-                            .onTapGesture { showCategoryPicker = false }
-
-                        NavigationStack {
-                            CategoryPickerSheet(
-                                categories: sortedCategories,
-                                selectedCategoryID: $selectedCategoryID,
-                                onSelect: { showCategoryPicker = false }
-                            )
-                        }
-                        .frame(
-                            width: min(360, max(280, geometry.size.width - 32)),
-                            height: min(520, max(320, geometry.size.height - 32))
-                        )
-                        .background(.regularMaterial)
-                        .clipShape(RoundedRectangle(cornerRadius: 18))
-                        .shadow(radius: 12)
-                        .frame(
-                            maxWidth: .infinity,
-                            maxHeight: .infinity,
-                            alignment: categoryPickerAlignment
-                        )
-                        .padding(12)
-                    }
-                }
-                .transition(.opacity)
-                .zIndex(10)
             }
         }
-        .animation(.easeInOut(duration: 0.2), value: showCategoryPicker)
-#endif
+        .categoryPickerPresentation(
+            isPresented: $showCategoryPicker,
+            categories: sortedCategories,
+            selectedCategoryID: $selectedCategoryID
+        )
         .task {
             do {
                 try dependencies.categoryManager.seedDefaultsAndMigrate()
@@ -319,67 +205,6 @@ struct AddEditTransactionView: View {
         } message: {
             Text(errorMessage)
         }
-    }
-
-    private var categoryPickerSheetBinding: Binding<Bool> {
-#if os(iOS)
-        Binding(
-            get: { showCategoryPicker && horizontalSizeClass != .regular },
-            set: { showCategoryPicker = $0 }
-        )
-#else
-        $showCategoryPicker
-#endif
-    }
-
-    // MARK: - Favourite Shortcuts
-
-    private var favouriteCategoryShortcuts: some View {
-        HStack(alignment: .top, spacing: 0) {
-            ForEach(0..<4, id: \.self) { index in
-                Spacer(minLength: 0)
-                if index < favouriteCategories.count {
-                    let category = favouriteCategories[index]
-                    Button {
-                        selectedCategoryID = category.id
-                    } label: {
-                        VStack(spacing: 6) {
-                            CategoryIconView(
-                                category: category,
-                                size: 48,
-                                isSelected: selectedCategoryID == category.id
-                            )
-                            Text(category.name)
-                                .font(.caption2)
-                                .foregroundStyle(.primary)
-                                .lineLimit(1)
-                        }
-                        .frame(maxWidth: .infinity)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                } else {
-                    Button {
-                        showCategoryPicker = true
-                    } label: {
-                        VStack(spacing: 6) {
-                            Image(systemName: "plus")
-                                .font(.title3)
-                                .foregroundStyle(.secondary)
-                                .frame(width: 48, height: 48)
-                                .background(Color.secondary.opacity(0.10), in: Circle())
-                            Text("Add")
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(.plain)
-                }
-                Spacer(minLength: 0)
-            }
-        }
-        .padding(.vertical, 6)
     }
 
     // MARK: - Navigation And Selection
@@ -411,51 +236,40 @@ struct AddEditTransactionView: View {
     }
 
     private func selectDefaultCategoryIfNeeded() {
-        if let selectedCategoryID,
-           categories.contains(where: { $0.id == selectedCategoryID }) {
-            return
-        }
-
-        let legacyName = recurringTransaction?.category.rawValue
-            ?? transaction?.category.rawValue
-            ?? "Other"
-        selectedCategoryID = categories.first {
-            $0.name.caseInsensitiveCompare(legacyName) == .orderedSame
-        }?.id ?? categories.first(where: \.isPermanent)?.id
-            ?? categories.first?.id
+        selectedCategoryID = TransactionCategoryResolver.defaultCategoryID(
+            current: selectedCategoryID,
+            legacyName: legacyName,
+            categories: categories
+        )
     }
 
     // MARK: - Save
 
     private func saveTransaction() {
-        guard let amount = Decimal(
-            string: amountText,
-            locale: Locale(identifier: "en_GB")
-        ), amount > 0 else {
-            errorMessage = "Enter a valid positive amount."
+        let input: ValidatedTransactionInput
+        do {
+            input = try TransactionFormValidator.validate(
+                amountText: amountText,
+                selectedWalletID: selectedWalletID,
+                wallets: wallets,
+                category: selectedCategory
+            )
+        } catch {
+            errorMessage = error.localizedDescription
             showError = true
             return
         }
 
-        guard let walletID = selectedWalletID,
-              wallets.contains(where: { $0.id == walletID }) else {
-            errorMessage = "Please select a valid wallet."
-            showError = true
-            return
-        }
-
-        guard let category = selectedCategory else {
-            errorMessage = "Please choose a category."
-            showError = true
-            return
-        }
+        let amount = input.amount
+        let walletID = input.walletID
+        let category = input.category
 
         let legacyValue = SpendingCategory.legacyValue(for: category.name)
         let trimmedNote = note.trimmingCharacters(in: .whitespacesAndNewlines)
 
         do {
             if recurringTransaction != nil {
-                errorMessage = "Recurring rules cannot be edited. Delete the rule and create a new one."
+                errorMessage = TransactionFormError.recurringRuleNotEditable.localizedDescription
                 showError = true
                 return
             }
