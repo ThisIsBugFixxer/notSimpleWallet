@@ -195,7 +195,7 @@ enum DashboardCalculator {
 
     /// Resolves the current user-defined category name for a transaction.
     static func categoryName(
-        for transaction: WalletTransaction,
+        for transaction: TransactionSnapshot,
         categories: [TransactionCategory]
     ) -> String {
         guard let categoryID = transaction.categoryID else {
