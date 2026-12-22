@@ -14,7 +14,7 @@ struct SelectedSectionView: View {
             switch router.selectedSection {
 
             case .dashboard:
-                WalletCreatedView(
+                DashboardView(
                     wallet: wallet
                 )
 
