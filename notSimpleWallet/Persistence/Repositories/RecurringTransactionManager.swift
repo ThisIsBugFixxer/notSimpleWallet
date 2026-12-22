@@ -100,11 +100,9 @@ final class RecurringTransactionManager {
             rule.lastGeneratedDate = generationCheckpoint
         }
 
-        // Recalculate the budget straight away so the dashboard and budget
-        // screens show the new rule's first transaction without waiting for
-        // another change to trigger a refresh. A failure here is not fatal:
-        // the summary stays marked as outdated and is rebuilt on the next refresh.
-        _ = try? cacheManager?.refreshBudget(for: wallet)
+        // Recalculate the budget straight away and tell the dashboard and
+        // budget screens to redraw with the new rule's first transaction.
+        cacheManager?.refreshAfterChange(walletID: walletID)
 
         return rule
     }
@@ -166,6 +164,7 @@ final class RecurringTransactionManager {
         context.delete(rule)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()
+        cacheManager?.refreshAfterChange(walletID: walletID)
     }
 
     // MARK: - Validation
