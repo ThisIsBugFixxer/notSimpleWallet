@@ -55,5 +55,9 @@ struct AppSettingsView: View {
                 }
             }
         }
+#if os(macOS)
+        // A macOS sheet has no intrinsic size, so give the list room to show.
+        .frame(minWidth: 480, minHeight: 420)
+#endif
     }
 }
