@@ -58,7 +58,8 @@ final class AppDependencies {
         )
 
         self.transactionManager = TransactionManager(
-            context: context
+            context: context,
+            cacheManager: cacheManager
         )
 
         self.recurringTransactionManager = RecurringTransactionManager(
