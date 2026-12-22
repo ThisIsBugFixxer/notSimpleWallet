@@ -34,7 +34,8 @@ struct RegularSidebarView: View {
                 ForEach(AppSection.allCases, id: \.self) { section in
                     SidebarNavigationButton(
                         section: section,
-                        layout: layout
+                        layout: layout,
+                        closesSidebarOnSelect: false
                     )
                 }
             }

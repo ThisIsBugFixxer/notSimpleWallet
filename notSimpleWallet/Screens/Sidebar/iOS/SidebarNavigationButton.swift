@@ -8,6 +8,10 @@ struct SidebarNavigationButton: View {
     let section: AppSection
     let layout: IOSLayoutState
 
+    /// Compact layouts close their overlay sidebar after a selection.
+    /// Regular layouts (iPad, Duo open) leave the sidebar open.
+    let closesSidebarOnSelect: Bool
+
     @Environment(AppRouter.self) private var router
 
     var body: some View {
@@ -15,10 +19,13 @@ struct SidebarNavigationButton: View {
         Button {
 
             router.selectedSection = section
-            layout.columnVisibility = .detailOnly
 
-            withAnimation {
-                layout.isCompactSidebarPresented = false
+            if closesSidebarOnSelect {
+                layout.columnVisibility = .detailOnly
+
+                withAnimation {
+                    layout.isCompactSidebarPresented = false
+                }
             }
 
         } label: {

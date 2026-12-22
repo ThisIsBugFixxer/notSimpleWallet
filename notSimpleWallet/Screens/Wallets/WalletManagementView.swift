@@ -111,6 +111,20 @@ struct WalletManagementView: View {
             }
         }
         .navigationTitle("Wallets")
+#if os(macOS)
+        // Toolbar items of pushed screens are not shown inside a macOS sheet.
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                showAddWallet = true
+            } label: {
+                Label("Add Wallet", systemImage: "plus.circle.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding()
+        }
+#endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -127,6 +141,7 @@ struct WalletManagementView: View {
             NavigationStack {
                 WalletSetupView()
             }
+            .macSheetSize()
         }
         
         
@@ -136,6 +151,7 @@ struct WalletManagementView: View {
                     wallet: wallet
                 )
             }
+            .macSheetSize()
         }
 
 

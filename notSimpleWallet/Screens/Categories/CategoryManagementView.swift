@@ -30,6 +30,20 @@ struct CategoryManagementView: View {
             }
         }
         .navigationTitle("Categories")
+#if os(macOS)
+        // Toolbar items of pushed screens are not shown inside a macOS sheet.
+        .safeAreaInset(edge: .bottom) {
+            Button {
+                showCreateCategory = true
+            } label: {
+                Label("Create Category", systemImage: "plus")
+                    .frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .padding()
+        }
+#endif
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 Button {
@@ -44,6 +58,7 @@ struct CategoryManagementView: View {
             NavigationStack {
                 CategoryEditorView()
             }
+            .macSheetSize()
         }
         .confirmationDialog(
             "Delete Category?",
