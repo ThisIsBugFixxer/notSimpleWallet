@@ -23,7 +23,7 @@ struct TransactionDetailsForm: View {
                                 currencyCode: currencyCode
                             )
                         )
-                        .fontWeight(.semibold)
+                        .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                     }
@@ -31,7 +31,7 @@ struct TransactionDetailsForm: View {
                     detailField("Category", stacksLabel: stacksFields) {
                         HStack(spacing: 8) {
                             if let category {
-                                CategoryIconView(category: category, size: 22)
+                                CategoryIconView(category: category, size: 18)
                                 Text(category.name)
                                     .fixedSize(horizontal: false, vertical: true)
                             } else {
@@ -79,6 +79,7 @@ struct TransactionDetailsForm: View {
                     }
                 }
             }
+            .font(.subheadline)
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         }
         .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
@@ -91,7 +92,7 @@ struct TransactionDetailsForm: View {
         @ViewBuilder value: () -> Value
     ) -> some View {
         if stacksLabel {
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -99,7 +100,7 @@ struct TransactionDetailsForm: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, 3)
+            .padding(.vertical, 2)
         } else {
             LabeledContent(title) {
                 value()

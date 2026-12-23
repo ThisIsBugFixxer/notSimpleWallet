@@ -24,22 +24,22 @@ struct TransactionHistoryRow: View {
     }
 
     var body: some View {
-        HStack(alignment: .center, spacing: 10) {
+        HStack(alignment: .center, spacing: 8) {
             if let category {
-                CategoryIconView(category: category, size: 34)
+                CategoryIconView(category: category, size: 30)
                     .fixedSize()
             } else {
                 Image(systemName: isExpense ? "arrow.down.left" : "arrow.up.right")
-                    .font(.title3)
+                    .font(.body)
                     .foregroundStyle(isExpense ? Color.secondary : Color.green)
-                    .frame(width: 34, height: 34)
+                    .frame(width: 30, height: 30)
                     .background((isExpense ? Color.secondary : Color.green).opacity(0.1), in: Circle())
                     .fixedSize()
             }
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
-                    .font(.headline)
+                    .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
                     .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -61,7 +61,7 @@ struct TransactionHistoryRow: View {
             .layoutPriority(1)
 
             Text(formattedAmount)
-                .font(.subheadline.weight(.semibold))
+                .font(.footnote.weight(.semibold))
                 .foregroundStyle(isExpense ? Color.primary : Color.green)
                 .monospacedDigit()
                 .lineLimit(1)
@@ -69,7 +69,7 @@ struct TransactionHistoryRow: View {
                 .fixedSize(horizontal: true, vertical: false)
         }
         .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
         .contentShape(Rectangle())
     }
 }

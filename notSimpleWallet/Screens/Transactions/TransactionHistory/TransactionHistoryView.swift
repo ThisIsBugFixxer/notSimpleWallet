@@ -258,7 +258,7 @@ struct TransactionHistoryView: View {
     private func splitLayout(width: CGFloat) -> some View {
         // Give both panes explicit widths. The filters must not take priority
         // over the transaction list when SwiftUI negotiates the HStack size.
-        let listWidth = min(max(width * 0.40, 290), 360)
+        let listWidth = min(max(width * 0.36, 270), 320)
         let dividerWidth: CGFloat = 1
         let detailWidth = max(0, width - listWidth - dividerWidth)
 
@@ -280,6 +280,7 @@ struct TransactionHistoryView: View {
                             self.selectedTransactionID = nil
                         }
                     }
+                    .padding(12)
                     .id(selectedTransactionID)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 } else {

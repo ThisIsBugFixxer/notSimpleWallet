@@ -42,7 +42,7 @@ struct TransactionDetailPanel: View {
                     HStack {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Transaction Details")
-                                .font(.title2.weight(.bold))
+                                .font(.headline.weight(.bold))
                                 .lineLimit(1)
                                 .minimumScaleFactor(0.85)
                             Text(
@@ -50,7 +50,7 @@ struct TransactionDetailPanel: View {
                                     ? (category?.name ?? snapshot.category.rawValue)
                                     : snapshot.note
                             )
-                            .font(.subheadline)
+                            .font(.footnote)
                             .foregroundStyle(.secondary)
                             .lineLimit(2)
                             .truncationMode(.tail)
@@ -62,15 +62,15 @@ struct TransactionDetailPanel: View {
 
                         Button(action: onClose) {
                             Image(systemName: "xmark")
-                                .font(.body.weight(.semibold))
-                                .frame(width: 34, height: 34)
+                                .font(.footnote.weight(.semibold))
+                                .frame(width: 30, height: 30)
                         }
                         .buttonStyle(.plain)
                         .accessibilityLabel("Close transaction details")
 
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 18)
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
 
                     Divider()
 
@@ -83,6 +83,8 @@ struct TransactionDetailPanel: View {
                         onDelete: { showDeleteConfirmation = true }
                     )
                     .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 8)
                 }
             } else {
                 ContentUnavailableView(
