@@ -27,7 +27,8 @@ final class TransactionHistoryCalculatorTests: XCTestCase {
             transactions: transactions,
             categories: categories,
             query: query,
-            calendar: calendar
+            calendar: calendar,
+            locale: Locale(identifier: "en_GB")
         )
     }
 

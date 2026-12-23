@@ -33,9 +33,7 @@ struct WalletEditView: View {
         _name = State(initialValue: wallet.name)
         _currency = State(initialValue: wallet.currencyCode)
         _budgetText = State(
-            initialValue: NSDecimalNumber(
-                decimal: wallet.budgetAmount
-            ).stringValue
+            initialValue: MoneyFormatter.editingText(for: wallet.budgetAmount)
         )
         _periodStartDay = State(
             initialValue: wallet.periodStartDay
@@ -97,7 +95,7 @@ struct WalletEditView: View {
     // MARK: - Save Wallet
 
     private func saveWallet() {
-        guard let budget = Decimal(string: budgetText) else {
+        guard let budget = MoneyFormatter.amount(from: budgetText) else {
             errorMessage = "Please enter a valid budget amount."
             showError = true
             return

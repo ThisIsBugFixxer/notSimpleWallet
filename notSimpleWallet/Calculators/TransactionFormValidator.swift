@@ -34,13 +34,12 @@ enum TransactionFormValidator {
         amountText: String,
         selectedWalletID: UUID?,
         wallets: [Wallet],
-        category: TransactionCategory?
+        category: TransactionCategory?,
+        locale: Locale = .current
     ) throws -> ValidatedTransactionInput {
 
-        guard let amount = Decimal(
-            string: amountText,
-            locale: Locale(identifier: "en_GB")
-        ), amount > 0 else {
+        guard let amount = MoneyFormatter.amount(from: amountText, locale: locale),
+              amount > 0 else {
             throw TransactionFormError.invalidAmount
         }
 

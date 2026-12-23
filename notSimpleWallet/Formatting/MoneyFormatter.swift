@@ -2,6 +2,27 @@ import Foundation
 
 enum MoneyFormatter {
 
+    /// Reads an amount typed by the user, using their decimal separator.
+    /// Returns nil for anything else, rather than reading only the start of it.
+    static func amount(from text: String, locale: Locale = .current) -> Decimal? {
+        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let parts = trimmed.components(separatedBy: locale.decimalSeparator ?? ".")
+        let digits = parts.joined()
+
+        guard parts.count <= 2,
+              !digits.isEmpty,
+              digits.allSatisfy({ ("0"..."9").contains($0) }) else {
+            return nil
+        }
+
+        return Decimal(string: trimmed, locale: locale)
+    }
+
+    /// The text to prefill an amount field with, readable by `amount(from:)`.
+    static func editingText(for amount: Decimal, locale: Locale = .current) -> String {
+        NSDecimalNumber(decimal: amount).description(withLocale: locale)
+    }
+
     /// Rounds to a whole amount and formats it in the given currency.
     static func wholeAmount(_ amount: Decimal, currencyCode: String) -> String {
 

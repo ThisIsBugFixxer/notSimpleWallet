@@ -129,22 +129,30 @@ enum TransactionPeriodCalculator {
         return period.startDate >= current.startDate
     }
 
-    static func label(for period: BudgetPeriod, calendar: Calendar = .current) -> String {
+    static func label(
+        for period: BudgetPeriod,
+        calendar: Calendar = .current,
+        locale: Locale = .autoupdatingCurrent
+    ) -> String {
         let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
+        formatter.locale = locale
+        formatter.calendar = calendar
         formatter.timeZone = calendar.timeZone
 
+        // Templates let the locale choose the order of day, month and year.
+        func string(_ date: Date, _ template: String) -> String {
+            formatter.setLocalizedDateFormatFromTemplate(template)
+            return formatter.string(from: date)
+        }
+
         if calendar.isDate(period.startDate, inSameDayAs: period.endDate) {
-            formatter.dateFormat = "d MMMM yyyy"
-            return formatter.string(from: period.startDate)
+            return string(period.startDate, "dMMMMyyyy")
         }
 
         let sameYear = calendar.component(.year, from: period.startDate) ==
             calendar.component(.year, from: period.endDate)
-        formatter.dateFormat = sameYear ? "d MMMM" : "d MMMM yyyy"
-        let start = formatter.string(from: period.startDate)
-        formatter.dateFormat = "d MMMM yyyy"
-        let end = formatter.string(from: period.endDate)
+        let start = string(period.startDate, sameYear ? "dMMMM" : "dMMMMyyyy")
+        let end = string(period.endDate, "dMMMMyyyy")
         return "\(start) – \(end)"
     }
 }

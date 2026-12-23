@@ -54,7 +54,8 @@ enum TransactionHistoryCalculator {
         transactions: [WalletTransaction],
         categories: [TransactionCategory],
         query: TransactionHistoryQuery,
-        calendar: Calendar = .current
+        calendar: Calendar = .current,
+        locale: Locale = .autoupdatingCurrent
     ) -> TransactionHistoryFigures {
 
         let period = TransactionPeriodCalculator.period(
@@ -96,7 +97,8 @@ enum TransactionHistoryCalculator {
                 query: query,
                 period: period,
                 walletStartDay: wallet.periodStartDay,
-                calendar: calendar
+                calendar: calendar,
+                locale: locale
             ),
             expenseTotal: visible.reduce(Decimal.zero) { $1.amount < 0 ? $0 - $1.amount : $0 },
             incomeTotal: visible.reduce(Decimal.zero) { $1.amount > 0 ? $0 + $1.amount : $0 },
@@ -167,7 +169,8 @@ enum TransactionHistoryCalculator {
         query: TransactionHistoryQuery,
         period: BudgetPeriod?,
         walletStartDay: Int,
-        calendar: Calendar
+        calendar: Calendar,
+        locale: Locale
     ) -> [TransactionDateGroup] {
 
         let mode = query.periodMode
@@ -207,7 +210,8 @@ enum TransactionHistoryCalculator {
                     mode: mode,
                     period: period,
                     walletStartDay: walletStartDay,
-                    calendar: calendar
+                    calendar: calendar,
+                    locale: locale
                 ),
                 transactions: grouped[key] ?? []
             )
@@ -221,7 +225,8 @@ enum TransactionHistoryCalculator {
         mode: TransactionPeriodMode,
         period: BudgetPeriod?,
         walletStartDay: Int,
-        calendar: Calendar
+        calendar: Calendar,
+        locale: Locale
     ) -> String? {
         switch mode {
         case .all:
@@ -232,11 +237,11 @@ enum TransactionHistoryCalculator {
             ) else {
                 return date.formatted(.dateTime.month(.wide).year())
             }
-            return TransactionPeriodCalculator.label(for: month, calendar: calendar)
+            return TransactionPeriodCalculator.label(for: month, calendar: calendar, locale: locale)
         case .weekly:
             return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
         case .monthly:
-            return weekTitle(for: date, clippedTo: period, calendar: calendar)
+            return weekTitle(for: date, clippedTo: period, calendar: calendar, locale: locale)
         case .yearly:
             return date.formatted(.dateTime.month(.wide))
         case .daily, .custom:
@@ -248,7 +253,8 @@ enum TransactionHistoryCalculator {
     private static func weekTitle(
         for weekStart: Date,
         clippedTo period: BudgetPeriod?,
-        calendar: Calendar
+        calendar: Calendar,
+        locale: Locale
     ) -> String {
         guard let period,
               let interval = calendar.dateInterval(of: .weekOfYear, for: weekStart) else {
@@ -261,22 +267,14 @@ enum TransactionHistoryCalculator {
         let start = max(calendar.startOfDay(for: interval.start), periodStart)
         let end = min(calendar.startOfDay(for: weekEnd), periodEnd)
 
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = calendar.timeZone
-
         let sameYear = calendar.component(.year, from: start) == calendar.component(.year, from: end)
-        let sameMonth = sameYear
-            && calendar.component(.month, from: start) == calendar.component(.month, from: end)
 
-        if sameMonth {
-            formatter.dateFormat = "d"
-            let first = formatter.string(from: start)
-            formatter.dateFormat = "d MMM"
-            return "\(first)–\(formatter.string(from: end))"
-        }
-
-        formatter.dateFormat = sameYear ? "d MMM" : "d MMM yyyy"
-        return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+        // Shortens the range in the locale's own way, e.g. "1–7 Dec".
+        let formatter = DateIntervalFormatter()
+        formatter.locale = locale
+        formatter.calendar = calendar
+        formatter.timeZone = calendar.timeZone
+        formatter.dateTemplate = sameYear ? "dMMM" : "dMMMyyyy"
+        return formatter.string(from: start, to: end)
     }
 }
