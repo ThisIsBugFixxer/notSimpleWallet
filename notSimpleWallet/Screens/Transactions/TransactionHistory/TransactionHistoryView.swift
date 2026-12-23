@@ -257,7 +257,7 @@ struct TransactionHistoryView: View {
     private func splitLayout(width: CGFloat) -> some View {
         let listWidth = min(max(width * 0.40, 310), 410)
 
-        HStack(spacing: 0) {
+        return HStack(spacing: 0) {
             VStack(spacing: 0) {
                 periodHeader
                 transactionList
