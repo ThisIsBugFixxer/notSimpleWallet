@@ -262,8 +262,8 @@ struct TransactionHistoryView: View {
                 periodHeader
                 transactionList
             }
-            .frame(width: listWidth, minHeight: 0, maxHeight: .infinity)
-            .frame(minWidth: 0)
+            .frame(width: listWidth)
+            .frame(minWidth: 0, minHeight: 0, maxHeight: .infinity)
 
             Divider()
 
