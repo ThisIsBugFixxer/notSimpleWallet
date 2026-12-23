@@ -155,8 +155,9 @@ struct TransactionHistoryView: View {
             #if os(macOS)
             let wide = true
             #else
-            // Landscape Duo and iPad use the split view; portrait stays compact.
-            let wide = geometry.size.width >= 760 && geometry.size.width > geometry.size.height
+            // Only use two panes when both can keep a comfortable reading width.
+            // Narrower Duo/window sizes use the list and a full-width detail sheet.
+            let wide = geometry.size.width >= 840 && geometry.size.width > geometry.size.height
             #endif
 
             Group {
@@ -173,7 +174,7 @@ struct TransactionHistoryView: View {
                 #if os(macOS)
                 wideLayout = true
                 #else
-                wideLayout = size.width >= 760 && size.width > size.height
+                wideLayout = size.width >= 840 && size.width > size.height
                 #endif
             }
         }
@@ -254,12 +255,15 @@ struct TransactionHistoryView: View {
     }
 
     private func splitLayout(width: CGFloat) -> some View {
+        let listWidth = min(max(width * 0.40, 310), 410)
+
         HStack(spacing: 0) {
             VStack(spacing: 0) {
                 periodHeader
                 transactionList
             }
-            .frame(width: min(max(width * 0.42, 340), 500))
+            .frame(width: listWidth, minHeight: 0, maxHeight: .infinity)
+            .frame(minWidth: 0)
 
             Divider()
 
@@ -277,8 +281,10 @@ struct TransactionHistoryView: View {
                         .transition(.opacity)
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+            .layoutPriority(1)
         }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .animation(.easeInOut(duration: 0.2), value: selectedTransactionID)
     }
 
@@ -390,6 +396,7 @@ struct TransactionHistoryView: View {
             }
             .buttonStyle(.plain)
             .listRowSeparator(.visible)
+            .listRowInsets(EdgeInsets(top: 7, leading: 12, bottom: 7, trailing: 12))
             .listRowBackground(
                 selectedTransactionID == transaction.id
                     ? Color.accentColor.opacity(0.08)

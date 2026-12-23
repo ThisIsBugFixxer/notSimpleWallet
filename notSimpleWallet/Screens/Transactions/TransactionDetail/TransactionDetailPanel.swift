@@ -43,6 +43,8 @@ struct TransactionDetailPanel: View {
                         VStack(alignment: .leading, spacing: 4) {
                             Text("Transaction Details")
                                 .font(.title2.weight(.bold))
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.85)
                             Text(
                                 snapshot.note.isEmpty
                                     ? (category?.name ?? snapshot.category.rawValue)
@@ -50,10 +52,13 @@ struct TransactionDetailPanel: View {
                             )
                             .font(.subheadline)
                             .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                            .lineLimit(2)
+                            .truncationMode(.tail)
+                            .fixedSize(horizontal: false, vertical: true)
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
 
-                        Spacer()
+                        Spacer(minLength: 8)
 
                         Button(action: onClose) {
                             Image(systemName: "xmark")
@@ -64,7 +69,7 @@ struct TransactionDetailPanel: View {
                         .accessibilityLabel("Close transaction details")
 
                     }
-                    .padding(.horizontal, 22)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, 18)
 
                     Divider()
@@ -77,6 +82,7 @@ struct TransactionDetailPanel: View {
                         onEdit: openEdit,
                         onDelete: { showDeleteConfirmation = true }
                     )
+                    .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
                 }
             } else {
                 ContentUnavailableView(
@@ -86,6 +92,7 @@ struct TransactionDetailPanel: View {
                 )
             }
         }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
         .background(.background)
         .sheet(item: $transactionToEdit) { transaction in
             NavigationStack {
