@@ -157,7 +157,8 @@ struct TransactionHistoryView: View {
             #else
             // Only use two panes when both can keep a comfortable reading width.
             // Narrower Duo/window sizes use the list and a full-width detail sheet.
-            let wide = geometry.size.width >= 840 && geometry.size.width > geometry.size.height
+            // Measure the available Transactions content column, not the full device width.
+            let wide = geometry.size.width >= 680
             #endif
 
             Group {
@@ -174,7 +175,7 @@ struct TransactionHistoryView: View {
                 #if os(macOS)
                 wideLayout = true
                 #else
-                wideLayout = size.width >= 840 && size.width > size.height
+                wideLayout = size.width >= 680
                 #endif
             }
         }
@@ -255,7 +256,11 @@ struct TransactionHistoryView: View {
     }
 
     private func splitLayout(width: CGFloat) -> some View {
-        let listWidth = min(max(width * 0.40, 310), 410)
+        // Give both panes explicit widths. The filters must not take priority
+        // over the transaction list when SwiftUI negotiates the HStack size.
+        let listWidth = min(max(width * 0.40, 290), 360)
+        let dividerWidth: CGFloat = 1
+        let detailWidth = max(0, width - listWidth - dividerWidth)
 
         return HStack(spacing: 0) {
             VStack(spacing: 0) {
@@ -263,9 +268,10 @@ struct TransactionHistoryView: View {
                 transactionList
             }
             .frame(width: listWidth)
-            .frame(minWidth: 0, minHeight: 0, maxHeight: .infinity)
+            .frame(minHeight: 0, maxHeight: .infinity)
 
             Divider()
+                .frame(width: dividerWidth)
 
             Group {
                 if let selectedTransactionID {
@@ -281,10 +287,11 @@ struct TransactionHistoryView: View {
                         .transition(.opacity)
                 }
             }
-            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
-            .layoutPriority(1)
+            .frame(width: detailWidth)
+            .frame(minHeight: 0, maxHeight: .infinity)
         }
-        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        .frame(width: width)
+        .frame(minHeight: 0, maxHeight: .infinity)
         .animation(.easeInOut(duration: 0.2), value: selectedTransactionID)
     }
 
