@@ -5,7 +5,9 @@ struct TransactionHistoryView: View {
     let wallet: Wallet
 
     @Environment(AppDependencies.self) private var dependencies
-    @State private var contentWidth: CGFloat = 0
+    /// Stored as a Bool so that resizing only recalculates the screen when
+    /// the layout actually switches.
+    @State private var isWideLayout = PlatformLayout.usesTwoPanes(width: 0)
     @Query(sort: \WalletTransaction.date, order: .reverse) private var allTransactions: [WalletTransaction]
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
 
@@ -42,10 +44,6 @@ struct TransactionHistoryView: View {
         )
     }
 
-    private var isWideLayout: Bool {
-        PlatformLayout.usesTwoPanes(width: contentWidth)
-    }
-
     var body: some View {
         // Calculated once per update and shared by the list, header and filters.
         let figures = makeFigures()
@@ -63,9 +61,9 @@ struct TransactionHistoryView: View {
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(Color.surfaceGrouped)
-            .onAppear { contentWidth = geometry.size.width }
+            .onAppear { isWideLayout = wide }
             .onChange(of: geometry.size) { _, size in
-                contentWidth = size.width
+                isWideLayout = PlatformLayout.usesTwoPanes(width: size.width)
             }
         }
         .navigationTitle("Transactions")
