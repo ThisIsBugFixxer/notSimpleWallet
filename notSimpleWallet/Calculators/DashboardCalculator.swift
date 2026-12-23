@@ -37,7 +37,8 @@ enum DashboardCalculator {
 
         let period = BudgetPeriodCalculator.currentPeriod(
             containing: now,
-            startDay: wallet.periodStartDay
+            startDay: wallet.periodStartDay,
+            calendar: calendar
         )
 
         let periodTransactions = transactionsInPeriod(

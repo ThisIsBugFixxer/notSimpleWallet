@@ -225,4 +225,24 @@ final class DashboardCalculatorTests: XCTestCase {
             SpendingCategory.other.rawValue
         )
     }
+
+    func testPeriodUsesTheGivenCalendar() {
+        var calendar = TestSupport.utc
+        calendar.timeZone = TimeZone(secondsFromGMT: 13 * 3600)!
+        let now = TestSupport.noon(2026, 12, 15)
+
+        let result = DashboardCalculator.figures(
+            wallet: TestSupport.wallet(),
+            transactions: [],
+            categories: [],
+            budgetSummaries: [],
+            now: now,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(
+            result.period,
+            BudgetPeriodCalculator.currentPeriod(containing: now, startDay: 1, calendar: calendar)
+        )
+    }
 }
