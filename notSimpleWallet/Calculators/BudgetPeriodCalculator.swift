@@ -7,6 +7,25 @@ struct BudgetPeriod: Equatable {
     let endDate: Date
 }
 
+extension BudgetPeriod {
+
+    /// The period as dates: from the start of the first day up to, but not
+    /// including, the day after the last one. `endDate` itself is included.
+    func dateRange(calendar: Calendar = .current) -> Range<Date>? {
+        let start = calendar.startOfDay(for: startDate)
+
+        guard let endExclusive = calendar.date(
+            byAdding: .day,
+            value: 1,
+            to: calendar.startOfDay(for: endDate)
+        ), start < endExclusive else {
+            return nil
+        }
+
+        return start..<endExclusive
+    }
+}
+
 // MARK: - Budget Period Calculator
 
 enum BudgetPeriodCalculator {

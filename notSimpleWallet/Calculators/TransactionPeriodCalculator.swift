@@ -76,6 +76,59 @@ enum TransactionPeriodCalculator {
         )
     }
 
+    /// The anchor date `offset` periods away from `period`, or nil for the
+    /// scopes that cannot be stepped through.
+    static func anchorDate(
+        steppingFrom period: BudgetPeriod,
+        by offset: Int,
+        mode: TransactionPeriodMode,
+        walletStartDay: Int,
+        calendar: Calendar = .current
+    ) -> Date? {
+        switch mode {
+        case .all, .custom:
+            return nil
+        case .daily:
+            return calendar.date(byAdding: .day, value: offset, to: period.startDate)
+        case .weekly:
+            return calendar.date(byAdding: .weekOfYear, value: offset, to: period.startDate)
+        case .monthly:
+            let adjacent = offset < 0
+                ? BudgetPeriodCalculator.previousPeriod(
+                    before: period,
+                    startDay: walletStartDay,
+                    calendar: calendar
+                )
+                : BudgetPeriodCalculator.nextPeriod(
+                    after: period,
+                    startDay: walletStartDay,
+                    calendar: calendar
+                )
+            return adjacent?.startDate
+        case .yearly:
+            return calendar.date(byAdding: .year, value: offset, to: period.startDate)
+        }
+    }
+
+    /// Whether `period` is the one containing `now`, or a later one.
+    static func isCurrentOrFuture(
+        _ period: BudgetPeriod,
+        mode: TransactionPeriodMode,
+        walletStartDay: Int,
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Bool {
+        guard let current = self.period(
+            mode: mode,
+            anchorDate: now,
+            customStart: now,
+            customEnd: now,
+            walletStartDay: walletStartDay,
+            calendar: calendar
+        ) else { return false }
+        return period.startDate >= current.startDate
+    }
+
     static func label(for period: BudgetPeriod, calendar: Calendar = .current) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_GB")

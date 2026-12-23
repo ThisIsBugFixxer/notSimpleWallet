@@ -41,19 +41,13 @@ final class BudgetCalculator {
             throw BudgetCalculatorError.invalidPeriod
         }
 
-        let periodStart = calendar.startOfDay(
-            for: period.startDate
-        )
-
-        // Your BudgetPeriod.endDate is inclusive.
-        // Convert it to an exclusive end date for database filtering.
-        guard let periodEndExclusive = calendar.date(
-            byAdding: .day,
-            value: 1,
-            to: calendar.startOfDay(for: period.endDate)
-        ) else {
+        guard let range = period.dateRange(calendar: calendar) else {
             throw BudgetCalculatorError.invalidPeriod
         }
+
+        // Plain values, so the database predicates below can use them.
+        let periodStart = range.lowerBound
+        let periodEndExclusive = range.upperBound
 
         // 3. Fetch transactions in the current financial period.
         let descriptor = FetchDescriptor<WalletTransaction>(
