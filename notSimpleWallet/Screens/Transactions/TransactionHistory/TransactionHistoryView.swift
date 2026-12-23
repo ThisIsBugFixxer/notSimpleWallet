@@ -5,9 +5,6 @@ struct TransactionHistoryView: View {
     let wallet: Wallet
 
     @Environment(AppDependencies.self) private var dependencies
-    @Environment(AppRouter.self) private var router
-    @FocusState private var isSearchFocused: Bool
-    @State private var shouldFocusSearchWhenFiltersAppear = false
     @State private var contentWidth: CGFloat = 0
     @Query(sort: \WalletTransaction.date, order: .reverse) private var allTransactions: [WalletTransaction]
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
@@ -109,22 +106,6 @@ struct TransactionHistoryView: View {
         .onChange(of: figures.transactions.map(\.id)) { _, visibleIDs in
             if let selectedTransactionID, !visibleIDs.contains(selectedTransactionID) {
                 self.selectedTransactionID = nil
-            }
-        }
-        .onAppear {
-            handlePendingSearchRequest()
-        }
-        .onChange(of: router.showTransactionSearch) { _, requested in
-            if requested {
-                handlePendingSearchRequest()
-            }
-        }
-        .onChange(of: compactFilterPresented) { _, presented in
-            guard presented, shouldFocusSearchWhenFiltersAppear else { return }
-            Task { @MainActor in
-                await Task.yield()
-                isSearchFocused = true
-                shouldFocusSearchWhenFiltersAppear = false
             }
         }
     }
@@ -321,7 +302,6 @@ struct TransactionHistoryView: View {
             figures: figures,
             currencyCode: wallet.currencyCode.rawValue,
             searchText: $searchText,
-            isSearchFocused: $isSearchFocused,
             periodMode: $periodMode,
             customStart: $customStart,
             customEnd: $customEnd,
@@ -331,14 +311,6 @@ struct TransactionHistoryView: View {
             sort: $sort,
             onReset: resetFilters
         )
-    }
-
-    private func handlePendingSearchRequest() {
-        guard router.showTransactionSearch else { return }
-
-        router.showTransactionSearch = false
-        shouldFocusSearchWhenFiltersAppear = true
-        compactFilterPresented = true
     }
 
     private func resolvedCategory(for transaction: TransactionSnapshot) -> TransactionCategory? {

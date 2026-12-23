@@ -8,7 +8,6 @@ struct TransactionFilterPanel: View {
     let currencyCode: String
 
     @Binding var searchText: String
-    let isSearchFocused: FocusState<Bool>.Binding
     @Binding var periodMode: TransactionPeriodMode
     @Binding var customStart: Date
     @Binding var customEnd: Date
@@ -40,7 +39,6 @@ struct TransactionFilterPanel: View {
                             .foregroundStyle(.secondary)
                         TextField("Search transactions", text: $searchText)
                             .textFieldStyle(.plain)
-                            .focused(isSearchFocused)
                         if !searchText.isEmpty {
                             Button { searchText = "" } label: {
                                 Image(systemName: "xmark.circle.fill")
