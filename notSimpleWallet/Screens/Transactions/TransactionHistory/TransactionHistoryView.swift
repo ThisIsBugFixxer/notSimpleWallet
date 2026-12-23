@@ -503,27 +503,6 @@ struct TransactionHistoryView: View {
         return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
     }
 
-    private var groupedTransactions: [TransactionDateGroup] {
-        if sort == .largest {
-            return [TransactionDateGroup(title: "Largest first", transactions: filteredSnapshots)]
-        }
-
-        let calendar = Calendar.current
-        let groups = Dictionary(grouping: filteredSnapshots) { item in
-            calendar.startOfDay(
-                for: calendar.dateInterval(of: .month, for: item.date)?.start ?? item.date
-            )
-        }
-
-        let keys = groups.keys.sorted { sort == .oldest ? $0 < $1 : $0 > $1 }
-        return keys.map {
-            TransactionDateGroup(
-                title: $0.formatted(.dateTime.month(.wide).year()),
-                transactions: groups[$0] ?? []
-            )
-        }
-    }
-
     private func filterPanel(compact: Bool) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 18) {
