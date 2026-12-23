@@ -433,6 +433,28 @@ struct TransactionHistoryView: View {
                         .font(.subheadline.weight(.semibold))
                 }
 
+                VStack(alignment: .leading, spacing: 7) {
+                    Text("Search")
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.secondary)
+
+                    HStack(spacing: 8) {
+                        Image(systemName: "magnifyingglass")
+                            .foregroundStyle(.secondary)
+                        TextField("Search transactions", text: $searchText)
+                            .textFieldStyle(.plain)
+                        if !searchText.isEmpty {
+                            Button { searchText = "" } label: {
+                                Image(systemName: "xmark.circle.fill")
+                                    .foregroundStyle(.secondary)
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(11)
+                    .background(.background, in: RoundedRectangle(cornerRadius: 11))
+                }
+
                 HStack(spacing: 10) {
                     summaryMetric(title: "Spent", amount: expenseTotal, tint: .primary)
                     summaryMetric(title: "Income", amount: incomeTotal, tint: .green)
@@ -451,6 +473,14 @@ struct TransactionHistoryView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
                     .background(.background, in: RoundedRectangle(cornerRadius: 13))
+                }
+
+                filterSection("PERIOD") {
+                    filterChips(TransactionPeriodMode.allCases, selection: $periodMode)
+                    if periodMode == .custom {
+                        DatePicker("Start date", selection: $customStart, displayedComponents: .date)
+                        DatePicker("End date", selection: $customEnd, displayedComponents: .date)
+                    }
                 }
 
                 SpendingBreakdownCard(
@@ -475,84 +505,8 @@ struct TransactionHistoryView: View {
                 )
                 .frame(minHeight: 0)
 
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Search")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Search transactions", text: $searchText)
-                            .textFieldStyle(.plain)
-                        if !searchText.isEmpty {
-                            Button { searchText = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(11)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 11))
-                }
-
                 filterSection("TYPE") {
                     filterChips(TransactionTypeFilter.allCases, selection: $transactionType)
-                }
-
-                filterSection("PERIOD") {
-                    filterChips(TransactionPeriodMode.allCases, selection: $periodMode)
-                    if periodMode == .custom {
-                        DatePicker("Start date", selection: $customStart, displayedComponents: .date)
-                        DatePicker("End date", selection: $customEnd, displayedComponents: .date)
-                    }
-                }
-
-                filterSection("CATEGORIES") {
-                    LazyVGrid(
-                        columns: [GridItem(.adaptive(minimum: 112), alignment: .leading)],
-                        alignment: .leading,
-                        spacing: 8
-                    ) {
-                        ForEach(categories) { category in
-                            let selected = selectedCategoryIDs.contains(category.id)
-                            Button {
-                                if selected {
-                                    selectedCategoryIDs.remove(category.id)
-                                } else {
-                                    selectedCategoryIDs.insert(category.id)
-                                }
-                            } label: {
-                                HStack(spacing: 6) {
-                                    CategoryIconView(category: category, size: 20)
-                                    Text(category.name)
-                                        .font(.caption.weight(.medium))
-                                        .lineLimit(1)
-                                    Spacer(minLength: 0)
-                                    if selected {
-                                        Image(systemName: "checkmark.circle.fill")
-                                            .font(.caption)
-                                    }
-                                }
-                                .padding(.horizontal, 9)
-                                .padding(.vertical, 8)
-                                .background(
-                                    selected
-                                        ? Color.accentColor.opacity(0.13)
-                                        : TransactionSurfaceColor.tertiary,
-                                    in: Capsule()
-                                )
-                                .overlay(
-                                    Capsule().stroke(
-                                        selected ? Color.accentColor.opacity(0.5) : Color.clear,
-                                        lineWidth: 1
-                                    )
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
                 }
 
                 filterSection("ORIGIN") {
