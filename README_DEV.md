@@ -4,7 +4,28 @@ This document describes the current architecture and the conventions contributor
 
 For the app's user-facing overview and feature list, see [README.md](README.md).
 
-## 1. Architecture at a glance
+## 1. Core values
+
+notSimpleWallet is built to feel like a built-in Apple app. These rules guide every change:
+
+1. **Each layer has one job.** Screens show, calculators compute, managers write.
+2. **Money must be right.** Store it as `Decimal`, respect each wallet's period start day and test the rules.
+3. **Native on each platform.** Platform code lives in platform folders (small `#if` helpers in `PlatformModifiers.swift`), and shared UI is written once.
+4. **Wire dependencies in one place,** so tests can build the whole stack in memory.
+5. **Deleting data must never crash the UI.** Rows that can outlive a record use `TransactionSnapshot`.
+6. **Follow the user's locale** for dates and amounts.
+
+## 2. Architecture at a glance
+
+The app is SwiftUI + SwiftData, for iOS and macOS.
+
+```text
+Screens --@Query (read)--------------------------> SwiftData
+Screens --actions--> Managers --write------------> SwiftData
+                     Managers --invalidate-------> CacheManager
+Screens --values---> Calculators --figures-------> Screens
+Dashboard/Budgets --> CacheManager --> BudgetCalculator --> SwiftData
+```
 
 The project is organised around a simple separation of responsibilities:
 
@@ -17,7 +38,7 @@ The project is organised around a simple separation of responsibilities:
 
 Keep each layer focused. Avoid moving database operations into views or presentation logic into calculators.
 
-## 2. App startup and dependency injection
+## 3. App startup and dependency injection
 
 Startup begins in `App/MyApp.swift`.
 
@@ -39,7 +60,7 @@ private var transactionManager: TransactionManager {
 
 Do not create a second `ModelContainer` or manager graph inside a screen. Tests can create `AppDependencies(inMemory: true)` to use an in-memory store.
 
-## 3. Navigation and platform layouts
+## 4. Navigation and platform layouts
 
 ### Shared navigation state
 
@@ -63,7 +84,7 @@ iOS compact and regular layouts are separated because the interaction model genu
 
 Put platform-specific screen implementations under the relevant `iOS/` or `macOS/` folder only when the UI or interaction actually differs. Prefer one shared file when only a small platform value or modifier changes. Keep small conditional view modifiers in `Widgets/PlatformModifiers.swift` rather than scattering `#if` helpers across the project.
 
-## 4. Data flow and persistence
+## 5. Data flow and persistence
 
 ### Views read; managers write
 
@@ -78,19 +99,22 @@ Managers receive the shared context from `AppDependencies`. Keep validation and 
 
 ### Budget cache invalidation
 
-The current write path is:
+A write that affects a budget works like this:
 
-1. A manager changes stored data.
-2. The manager invalidates the affected wallet through `CacheManager`.
-3. Invalidation removes matching in-memory cache entries and marks persisted `BudgetSummary` records dirty.
-4. The calling write operation saves the shared context.
-5. Dashboard and budget screens observe the summary state and request a refresh when it is dirty or stale.
+1. A manager validates and applies the change.
+2. It calls `CacheManager.invalidate(walletID:)`, which drops that wallet's in-memory entries and marks its persisted `BudgetSummary` records dirty.
+3. The manager saves the shared context.
+4. The Dashboard or Budgets screen asks `CacheManager` for a fresh summary.
 
-When a transaction changes wallet, invalidate both the previous wallet and the new wallet. When changing any data that affects a budget, make sure the relevant wallet summary is invalidated.
+While a summary is dirty, the Dashboard computes its figures live from transactions. The Budgets screen keeps showing the stored figures until the refresh replaces them.
 
-The cache is an optimisation, not the source of truth. A dirty or stale summary must not be treated as authoritative.
+Writes that don't change budget figures (category edits, choosing the default wallet) don't invalidate. When a transaction changes wallet, invalidate both wallets.
 
-## 5. Financial rules
+A refresh also writes: `BudgetCalculator` first runs recurring generation, then saves the summary. A summary is fresh only if it isn't dirty and was calculated today.
+
+The cache is an optimisation, not the source of truth.
+
+## 6. Financial rules
 
 ### Wallet financial periods
 
@@ -129,7 +153,7 @@ Important current behaviour:
 
 Preserve the duplicate protection and transaction/checkpoint consistency when changing recurring generation.
 
-## 6. Models and safe UI snapshots
+## 7. Models and safe UI snapshots
 
 SwiftData models live in `Models/`. Examples include `Wallet`, `WalletTransaction`, `RecurringTransaction`, `TransactionCategory` and `BudgetSummary`.
 
@@ -141,9 +165,11 @@ Use `TransactionSnapshot` when a view or row may outlive the underlying SwiftDat
 
 A snapshot is a plain value copy of the transaction fields needed by the UI. It prevents the UI from reading a deleted SwiftData backing object.
 
+History rows, recent-transaction rows and transaction details display snapshots. `RecentTransactionsCard` receives models and converts them when it renders. Recurring-rule rows still read `RecurringTransaction` models directly, as there is no rule snapshot yet.
+
 When adding a new screen that retains selected transaction state, prefer storing the transaction ID or a snapshot rather than keeping a model reference across a deletion boundary. Re-fetch the model through `TransactionManager` when an operation needs to update or delete it.
 
-## 7. Categories
+## 8. Categories
 
 Custom category records provide the category name, symbol and colour. Transactions retain a `categoryID` reference to a custom category. The legacy `SpendingCategory` enum remains on the transaction model for compatibility and fallback behaviour.
 
@@ -151,9 +177,9 @@ Use `TransactionCategoryResolver` to resolve a category from the custom ID and l
 
 Category setup and migration are initiated by the root view through `CategoryManager.seedDefaultsAndMigrate()`. Keep category creation, migration and deletion rules in `CategoryManager`, not in UI components.
 
-## 8. Calculators and formatting
+## 9. Calculators and formatting
 
-Calculators should work with plain values and contain no SwiftUI presentation code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
+Calculators contain no SwiftUI and never use a `ModelContext`. Several currently take `@Model` objects as read-only inputs; prefer plain values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
@@ -161,7 +187,7 @@ Use shared formatting helpers:
 
 Do not hand-roll currency strings or category colour parsing in each view. Read typed amounts with `MoneyFormatter.amount(from:)` and prefill amount fields with `MoneyFormatter.editingText(for:)`, so both follow the user's decimal separator. Do not hardcode a locale in app code; tests pass one explicitly.
 
-## 9. UI and reusable widgets
+## 10. UI and reusable widgets
 
 Reusable components belong in `Widgets/`. Keep feature-specific composition in the relevant screen.
 
@@ -169,7 +195,7 @@ Before adding a new component, check whether an existing widget already serves t
 
 Keep platform differences at the presentation boundary. Shared widgets should not need to know whether they are being displayed in an iPhone compact layout, an iPad split view or a macOS window unless that difference is part of the widget's explicit API.
 
-## 10. Testing
+## 11. Testing
 
 Tests live in `notSimpleWalletTests/`.
 
@@ -194,7 +220,7 @@ When adding or changing a rule:
 
 Do not rely only on visual testing for financial calculations.
 
-## 11. Suggested contribution workflow
+## 12. Suggested contribution workflow
 
 1. Check the existing implementation before creating a new abstraction.
 2. Identify whether the change belongs in a screen, widget, calculator, manager/repository or persistence service.
@@ -205,7 +231,7 @@ Do not rely only on visual testing for financial calculations.
 7. Check both compact and regular iOS layouts when shared UI is affected; also check macOS if the shared component is used there.
 8. Keep the pull request focused and describe user-visible changes, architectural changes and tests performed.
 
-## 12. Contribution notes
+## 13. Contribution notes
 
 - Prefer small, cohesive pull requests.
 - Preserve existing behaviour unless the change explicitly requires a behaviour change.
@@ -215,9 +241,9 @@ Do not rely only on visual testing for financial calculations.
 - Update this document when an architectural decision changes; update `README.md` when user-facing features change.
 - Do not document planned behaviour as implemented behaviour.
 
-## 13. Current implementation notes
+## 14. Current implementation notes
 
-These notes describe the code on the current `main` branch inspected when this document was written. They are intentionally specific:
+These notes describe the code on the `refactor/transaction-history-calculator` branch. They are intentionally specific:
 
 - The current recurring generator creates eligible current-period occurrences and does not backfill every missed period.
 - Recurring-rule editing is currently unsupported by `RecurringTransactionManager`; replacing a rule is the supported path.
