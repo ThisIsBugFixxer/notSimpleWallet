@@ -74,12 +74,10 @@ struct TransactionHistoryView: View {
         }
     }
 
-    private var filteredSnapshots: [TransactionSnapshot] {
-        let matching = periodSnapshots.filter { item in
-            if !selectedCategoryIDs.isEmpty {
-                guard let categoryID = resolvedCategory(for: item)?.id,
-                      selectedCategoryIDs.contains(categoryID) else { return false }
-            }
+    /// Filters independent of category selection feed the chart so unselected
+    /// categories remain available to add while the category filter is active.
+    private var categoryBreakdownSnapshots: [TransactionSnapshot] {
+        periodSnapshots.filter { item in
             if transactionType == .expenses && item.amount >= 0 { return false }
             if transactionType == .income && item.amount <= 0 { return false }
             if origin == .manual && item.origin != .manual { return false }
@@ -89,6 +87,14 @@ struct TransactionHistoryView: View {
             guard !query.isEmpty else { return true }
             return item.note.localizedCaseInsensitiveContains(query) ||
                 categoryName(for: item).localizedCaseInsensitiveContains(query)
+        }
+    }
+
+    private var filteredSnapshots: [TransactionSnapshot] {
+        let matching = categoryBreakdownSnapshots.filter { item in
+            guard !selectedCategoryIDs.isEmpty else { return true }
+            guard let categoryID = resolvedCategory(for: item)?.id else { return false }
+            return selectedCategoryIDs.contains(categoryID)
         }
 
         switch sort {
@@ -122,7 +128,11 @@ struct TransactionHistoryView: View {
     }
 
     private var periodTransactionsForChart: [WalletTransaction] {
-        let ids = Set(filteredSnapshots.map(\.id))
+        let ids = Set(
+            categoryBreakdownSnapshots
+                .filter { $0.amount < 0 }
+                .map(\.id)
+        )
         return allTransactions.filter { ids.contains($0.id) }
     }
 
@@ -447,7 +457,21 @@ struct TransactionHistoryView: View {
                     categoryTotals: categoryTotals,
                     totalExpenses: expenseTotal,
                     currencyCode: wallet.currencyCode.rawValue,
-                    donutDiameter: compact ? 96 : 120
+                    donutDiameter: compact ? 96 : 120,
+                    selectedCategoryIDs: selectedCategoryIDs,
+                    onCategoryTap: { category in
+                        withAnimation(.easeInOut(duration: 0.18)) {
+                            if selectedCategoryIDs.contains(category.id) {
+                                selectedCategoryIDs.remove(category.id)
+                            } else {
+                                selectedCategoryIDs.insert(category.id)
+                            }
+                        }
+                    },
+                    totalTitle: selectedCategoryIDs.isEmpty
+                        ? "Total spending"
+                        : "Selected category spending",
+                    displayedTotal: expenseTotal
                 )
                 .frame(minHeight: 0)
 

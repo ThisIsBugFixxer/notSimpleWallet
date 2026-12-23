@@ -28,8 +28,8 @@ struct DashboardView: View {
     private var allBudgetSummaries: [BudgetSummary]
 
     @State private var showRefreshError = false
-
     @State private var refreshErrorMessage = ""
+    @State private var selectedSpendingCategoryID: UUID?
 
     // MARK: - Dashboard Figures
 
@@ -53,8 +53,19 @@ struct DashboardView: View {
     private var usagePercentage: Int { figures.usagePercentage }
     private var categoryTotals: [CategoryTotal] { figures.categoryTotals }
     private var recentTransactions: [WalletTransaction] { figures.recentTransactions }
+    private var selectedSpendingCategory: CategoryTotal? {
+        categoryTotals.first { $0.category.id == selectedSpendingCategoryID }
+    }
 
     private var currencyCode: String { wallet.currencyCode.rawValue }
+
+    private func toggleSpendingCategory(_ category: TransactionCategory) {
+        withAnimation(.easeInOut(duration: 0.18)) {
+            selectedSpendingCategoryID = selectedSpendingCategoryID == category.id
+                ? nil
+                : category.id
+        }
+    }
 
     // MARK: - Main View
 
@@ -129,7 +140,15 @@ struct DashboardView: View {
                             categoryTotals: categoryTotals,
                             totalExpenses: totalExpenses,
                             currencyCode: currencyCode,
-                            donutDiameter: geometry.size.width < 600 ? 112 : 165
+                            donutDiameter: geometry.size.width < 600 ? 112 : 165,
+                            selectedCategoryIDs: selectedSpendingCategory.map {
+                                Set([$0.category.id])
+                            } ?? [],
+                            onCategoryTap: toggleSpendingCategory,
+                            totalTitle: selectedSpendingCategory.map {
+                                "\($0.category.name) spending"
+                            } ?? "Total spending",
+                            displayedTotal: selectedSpendingCategory?.amount
                         )
 
                     }
@@ -157,6 +176,15 @@ struct DashboardView: View {
         }
 
         .navigationTitle("Dashboard")
+        .onChange(of: wallet.id) { _, _ in
+            selectedSpendingCategoryID = nil
+        }
+        .onChange(of: categoryTotals.map(\.id)) { _, validIDs in
+            if let selectedSpendingCategoryID,
+               !validIDs.contains(selectedSpendingCategoryID) {
+                self.selectedSpendingCategoryID = nil
+            }
+        }
 
         // Refresh when the wallet is displayed.
 

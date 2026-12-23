@@ -222,7 +222,7 @@ These notes describe the code on the current `main` branch inspected when this d
 - `TransactionHistoryView` uses an adaptive single-column / split presentation. Compact layouts open filters and transaction details as sheets; wide iPhone Duo / iPad and macOS layouts keep the transaction list visible next to a Filters or Details panel.
 - The wide layout stores the selected transaction ID rather than a SwiftData model reference. The detail panel observes the selected record with `@Query`, so edits and deletion are reflected without retaining detached backing data.
 - Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods.
-- Type, origin, text, multiple-category and sort filters are applied to the active period. The category spending chart reuses `DashboardCalculator.categoryTotals` and `SpendingBreakdownCard`.
+- Type, origin, text, multiple-category and sort filters are applied to the active period. The category spending chart reuses `DashboardCalculator.categoryTotals` and the interactive `SpendingBreakdownCard`. The shared widget accepts optional selected-category IDs and a tap callback; Transactions binds this to its multi-select filter, while Dashboard uses a local single-category selection to update only the card total.
 - Transactions store signed amounts; direction is inferred from the sign in budget calculations.
 - Categories use a custom category ID with a legacy enum fallback.
 
