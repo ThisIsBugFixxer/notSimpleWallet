@@ -42,6 +42,37 @@ final class TransactionPeriodCalculatorTests: XCTestCase {
         XCTAssertEqual(calendar.component(.year, from: result.endDate), 2027)
     }
 
+    func testDailyPeriodContainsOnlyTheSelectedCalendarDay() throws {
+        let result = try XCTUnwrap(TransactionPeriodCalculator.period(
+            mode: .daily,
+            anchorDate: TestSupport.noon(2026, 12, 16),
+            customStart: .distantPast,
+            customEnd: .distantFuture,
+            walletStartDay: 15,
+            calendar: calendar
+        ))
+
+        XCTAssertEqual(result.startDate, calendar.startOfDay(for: TestSupport.noon(2026, 12, 16)))
+        XCTAssertEqual(result.endDate, result.startDate)
+        XCTAssertEqual(
+            TransactionPeriodCalculator.label(for: result, calendar: calendar),
+            "16 December 2026"
+        )
+    }
+
+    func testAllPeriodHasNoDateBoundary() {
+        let result = TransactionPeriodCalculator.period(
+            mode: .all,
+            anchorDate: TestSupport.noon(2026, 12, 16),
+            customStart: .distantPast,
+            customEnd: .distantFuture,
+            walletStartDay: 15,
+            calendar: calendar
+        )
+
+        XCTAssertNil(result)
+    }
+
     func testWeeklyPeriodContainsSevenCalendarDays() throws {
         let result = try XCTUnwrap(TransactionPeriodCalculator.period(
             mode: .weekly,

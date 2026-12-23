@@ -1,8 +1,10 @@
 import Foundation
 
 enum TransactionPeriodMode: String, CaseIterable, Identifiable {
-    case monthly = "Monthly"
+    case all = "All"
+    case daily = "Daily"
     case weekly = "Weekly"
+    case monthly = "Monthly"
     case yearly = "Yearly"
     case custom = "Custom"
 
@@ -19,6 +21,14 @@ enum TransactionPeriodCalculator {
         calendar: Calendar = .current
     ) -> BudgetPeriod? {
         switch mode {
+        case .all:
+            // The caller treats this as an unbounded history selection.
+            return nil
+
+        case .daily:
+            let day = calendar.startOfDay(for: anchorDate)
+            return BudgetPeriod(startDate: day, endDate: day)
+
         case .monthly:
             // This is the same financial-month calculation used by the dashboard.
             return BudgetPeriodCalculator.currentPeriod(
@@ -58,6 +68,12 @@ enum TransactionPeriodCalculator {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_GB")
         formatter.timeZone = calendar.timeZone
+
+        if calendar.isDate(period.startDate, inSameDayAs: period.endDate) {
+            formatter.dateFormat = "d MMMM yyyy"
+            return formatter.string(from: period.startDate)
+        }
+
         let sameYear = calendar.component(.year, from: period.startDate) ==
             calendar.component(.year, from: period.endDate)
         formatter.dateFormat = sameYear ? "d MMMM" : "d MMMM yyyy"

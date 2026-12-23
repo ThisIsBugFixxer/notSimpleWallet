@@ -8,6 +8,9 @@ struct TransactionHistoryView: View {
     let wallet: Wallet
 
     @Environment(AppDependencies.self) private var dependencies
+    @Environment(AppRouter.self) private var router
+    @FocusState private var isSearchFocused: Bool
+    @State private var shouldFocusSearchWhenFiltersAppear = false
     @State private var wideLayout = false
     @Query(sort: \WalletTransaction.date, order: .reverse) private var allTransactions: [WalletTransaction]
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
@@ -60,6 +63,9 @@ struct TransactionHistoryView: View {
     }
 
     private var periodSnapshots: [TransactionSnapshot] {
+        if periodMode == .all {
+            return allWalletSnapshots
+        }
         guard let period = activePeriod else { return [] }
         let calendar = Calendar.current
         let start = calendar.startOfDay(for: period.startDate)
@@ -211,6 +217,22 @@ struct TransactionHistoryView: View {
                 self.selectedTransactionID = nil
             }
         }
+        .onAppear {
+            handlePendingSearchRequest()
+        }
+        .onChange(of: router.showTransactionSearch) { _, requested in
+            if requested {
+                handlePendingSearchRequest()
+            }
+        }
+        .onChange(of: compactFilterPresented) { _, presented in
+            guard presented, shouldFocusSearchWhenFiltersAppear else { return }
+            Task { @MainActor in
+                await Task.yield()
+                isSearchFocused = true
+                shouldFocusSearchWhenFiltersAppear = false
+            }
+        }
     }
 
     private var compactSelection: Binding<SelectedTransaction?> {
@@ -262,43 +284,23 @@ struct TransactionHistoryView: View {
 
     private var periodHeader: some View {
         VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .center) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(wallet.name)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(wallet.name)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
 
-                    Text(
-                        activePeriod.map { TransactionPeriodCalculator.label(for: $0) }
+                Text(
+                    periodMode == .all
+                        ? "All transactions"
+                        : activePeriod.map { TransactionPeriodCalculator.label(for: $0) }
                             ?? "Transactions"
-                    )
-                    .font(.title3.weight(.semibold))
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-                }
-
-                Spacer()
-
-                Menu {
-                    Picker("Period", selection: $periodMode) {
-                        ForEach(TransactionPeriodMode.allCases) { mode in
-                            Text(mode.rawValue).tag(mode)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 5) {
-                        Text(periodMode.rawValue)
-                            .font(.caption.weight(.semibold))
-                        Image(systemName: "chevron.down")
-                            .font(.caption2)
-                    }
-                    .padding(.horizontal, 10)
-                    .padding(.vertical, 7)
-                    .background(.quaternary, in: Capsule())
-                }
+                )
+                .font(.title3.weight(.semibold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.8)
             }
 
-            if periodMode != .custom {
+            if periodMode != .custom && periodMode != .all {
                 HStack {
                     Button { movePeriod(-1) } label: {
                         Image(systemName: "chevron.left")
@@ -315,7 +317,7 @@ struct TransactionHistoryView: View {
                 }
                 .buttonStyle(.plain)
             } else {
-                Text("\(filteredSnapshots.count) transactions in this range")
+                Text(periodCountLabel)
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -353,45 +355,14 @@ struct TransactionHistoryView: View {
                 .padding(.top, 40)
             } else {
                 ForEach(groupedTransactions) { group in
-                    Section {
-                        ForEach(group.transactions) { transaction in
-                            Button {
-                                withAnimation(.easeInOut(duration: 0.18)) {
-                                    selectedTransactionID = transaction.id
-                                }
-                            } label: {
-                                TransactionHistoryRow(
-                                    transaction: transaction,
-                                    category: resolvedCategory(for: transaction),
-                                    currencyCode: wallet.currencyCode.rawValue
-                                )
-                                .padding(.vertical, 4)
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.plain)
-                            .listRowSeparator(.visible)
-                            .listRowBackground(
-                                selectedTransactionID == transaction.id
-                                    ? Color.accentColor.opacity(0.08)
-                                    : TransactionSurfaceColor.secondary
-                            )
-                            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                                Button(role: .destructive) {
-                                    deleteTransaction(transaction)
-                                } label: {
-                                    Label("Delete", systemImage: "trash")
-                                }
-                            }
-                            .contextMenu {
-                                Button(role: .destructive) {
-                                    deleteTransaction(transaction)
-                                } label: {
-                                    Label("Delete Transaction", systemImage: "trash")
-                                }
-                            }
+                    if let title = group.title {
+                        Section {
+                            transactionRows(group.transactions)
+                        } header: {
+                            Text(title)
                         }
-                    } header: {
-                        Text(group.title)
+                    } else {
+                        transactionRows(group.transactions)
                     }
                 }
             }
@@ -399,6 +370,137 @@ struct TransactionHistoryView: View {
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
         .background(TransactionSurfaceColor.secondary)
+    }
+
+    @ViewBuilder
+    private func transactionRows(_ transactions: [TransactionSnapshot]) -> some View {
+        ForEach(transactions) { transaction in
+            Button {
+                withAnimation(.easeInOut(duration: 0.18)) {
+                    selectedTransactionID = transaction.id
+                }
+            } label: {
+                TransactionHistoryRow(
+                    transaction: transaction,
+                    category: resolvedCategory(for: transaction),
+                    currencyCode: wallet.currencyCode.rawValue
+                )
+                .padding(.vertical, 4)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .listRowSeparator(.visible)
+            .listRowBackground(
+                selectedTransactionID == transaction.id
+                    ? Color.accentColor.opacity(0.08)
+                    : TransactionSurfaceColor.secondary
+            )
+            .swipeActions(edge: .trailing, allowsFullSwipe: false) {
+                Button(role: .destructive) {
+                    deleteTransaction(transaction)
+                } label: {
+                    Label("Delete", systemImage: "trash")
+                }
+            }
+            .contextMenu {
+                Button(role: .destructive) {
+                    deleteTransaction(transaction)
+                } label: {
+                    Label("Delete Transaction", systemImage: "trash")
+                }
+            }
+        }
+    }
+
+    private var groupedTransactions: [TransactionDateGroup] {
+        // Custom and single-day selections already have a complete date scope.
+        if sort == .largest || periodMode == .daily || periodMode == .custom {
+            return [
+                TransactionDateGroup(
+                    id: "unsectioned",
+                    title: nil,
+                    transactions: filteredSnapshots
+                )
+            ]
+        }
+
+        let calendar = Calendar.current
+        let groupingComponent: Calendar.Component
+        switch periodMode {
+        case .all, .yearly:
+            groupingComponent = .month
+        case .weekly:
+            groupingComponent = .day
+        case .monthly:
+            groupingComponent = .weekOfYear
+        case .daily, .custom:
+            groupingComponent = .day
+        }
+
+        let groups = Dictionary(grouping: filteredSnapshots) { item in
+            calendar.dateInterval(of: groupingComponent, for: item.date)?.start
+                ?? calendar.startOfDay(for: item.date)
+        }
+        let keys = groups.keys.sorted { sort == .oldest ? $0 < $1 : $0 > $1 }
+
+        return keys.map { key in
+            TransactionDateGroup(
+                id: String(key.timeIntervalSince1970),
+                title: groupTitle(for: key, calendar: calendar),
+                transactions: groups[key] ?? []
+            )
+        }
+    }
+
+    private func groupTitle(for date: Date, calendar: Calendar) -> String? {
+        switch periodMode {
+        case .all:
+            return date.formatted(.dateTime.month(.wide).year())
+        case .weekly:
+            return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
+        case .monthly:
+            return monthlyWeekTitle(for: date, calendar: calendar)
+        case .yearly:
+            return date.formatted(.dateTime.month(.wide))
+        case .daily, .custom:
+            return nil
+        }
+    }
+
+    private func monthlyWeekTitle(for weekStart: Date, calendar: Calendar) -> String {
+        guard let period = activePeriod,
+              let interval = calendar.dateInterval(of: .weekOfYear, for: weekStart) else {
+            return weekStart.formatted(.dateTime.day().month(.abbreviated).year())
+        }
+
+        let periodStart = calendar.startOfDay(for: period.startDate)
+        let periodEnd = calendar.startOfDay(for: period.endDate)
+        let weekEnd = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
+        let start = max(calendar.startOfDay(for: interval.start), periodStart)
+        let end = min(calendar.startOfDay(for: weekEnd), periodEnd)
+
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = calendar.timeZone
+
+        let sameMonth = calendar.component(.year, from: start) == calendar.component(.year, from: end)
+            && calendar.component(.month, from: start) == calendar.component(.month, from: end)
+        let sameYear = calendar.component(.year, from: start) == calendar.component(.year, from: end)
+
+        if sameMonth {
+            formatter.dateFormat = "d"
+            let first = formatter.string(from: start)
+            formatter.dateFormat = "d MMM"
+            return "\(first)–\(formatter.string(from: end))"
+        }
+
+        if sameYear {
+            formatter.dateFormat = "d MMM"
+            return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
+        }
+
+        formatter.dateFormat = "d MMM yyyy"
+        return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
     }
 
     private var groupedTransactions: [TransactionDateGroup] {
@@ -443,6 +545,7 @@ struct TransactionHistoryView: View {
                             .foregroundStyle(.secondary)
                         TextField("Search transactions", text: $searchText)
                             .textFieldStyle(.plain)
+                            .focused($isSearchFocused)
                         if !searchText.isEmpty {
                             Button { searchText = "" } label: {
                                 Image(systemName: "xmark.circle.fill")
@@ -521,6 +624,24 @@ struct TransactionHistoryView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .background(TransactionSurfaceColor.grouped)
+    }
+
+    private func handlePendingSearchRequest() {
+        guard router.showTransactionSearch else { return }
+
+        router.showTransactionSearch = false
+        selectedTransactionID = nil
+        shouldFocusSearchWhenFiltersAppear = true
+
+        if compactFilterPresented {
+            Task { @MainActor in
+                await Task.yield()
+                isSearchFocused = true
+                shouldFocusSearchWhenFiltersAppear = false
+            }
+        } else {
+            compactFilterPresented = true
+        }
     }
 
     private func summaryMetric(title: String, amount: Decimal, tint: Color) -> some View {
@@ -620,6 +741,12 @@ struct TransactionHistoryView: View {
         let target: Date?
 
         switch periodMode {
+        case .all, .custom:
+            target = nil
+        case .daily:
+            target = calendar.date(byAdding: .day, value: offset, to: current.startDate)
+        case .weekly:
+            target = calendar.date(byAdding: .weekOfYear, value: offset, to: current.startDate)
         case .monthly:
             let adjacent = offset < 0
                 ? BudgetPeriodCalculator.previousPeriod(
@@ -633,12 +760,8 @@ struct TransactionHistoryView: View {
                     calendar: calendar
                 )
             target = adjacent?.startDate
-        case .weekly:
-            target = calendar.date(byAdding: .weekOfYear, value: offset, to: current.startDate)
         case .yearly:
             target = calendar.date(byAdding: .year, value: offset, to: current.startDate)
-        case .custom:
-            target = nil
         }
 
         guard let target else { return }
@@ -712,9 +835,9 @@ struct TransactionHistoryView: View {
     }
 
     private struct TransactionDateGroup: Identifiable {
-        let title: String
+        let id: String
+        let title: String?
         let transactions: [TransactionSnapshot]
-        var id: String { title }
     }
 
     private struct SelectedTransaction: Identifiable, Hashable {
