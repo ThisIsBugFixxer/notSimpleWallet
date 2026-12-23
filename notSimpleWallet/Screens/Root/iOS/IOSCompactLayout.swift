@@ -49,20 +49,6 @@ struct IOSCompactLayout: View {
                         .axisBehavior(.verticalPreferred)
                         .visibilityPriority(.high)
 
-                        // Search is only available while the Transactions screen is selected.
-                        if router.selectedSection == .transactions {
-                            ToolbarItem(placement: .topBarTrailing) {
-                                Button {
-                                    router.showTransactionSearch = true
-                                } label: {
-                                    Image(systemName: "magnifyingglass")
-                                }
-                                .accessibilityLabel("Search transactions")
-                            }
-                            .axisBehavior(.verticalPreferred)
-                            .visibilityPriority(.high)
-                        }
-
                         // Add transaction
                         ToolbarItem(placement: .topBarTrailing) {
                             Button {
