@@ -219,7 +219,10 @@ These notes describe the code on the current `main` branch inspected when this d
 
 - The current recurring generator creates eligible current-period occurrences and does not backfill every missed period.
 - Recurring-rule editing is currently unsupported by `RecurringTransactionManager`; replacing a rule is the supported path.
-- `TransactionHistoryView` currently presents transaction details using a sheet. Any newer split-pane or overlay interaction should be treated as a UI change and documented after it has landed in the repository.
+- `TransactionHistoryView` uses an adaptive single-column / split presentation. Compact layouts open filters and transaction details as sheets; wide iPhone Duo / iPad and macOS layouts keep the transaction list visible next to a Filters or Details panel.
+- The wide layout stores the selected transaction ID rather than a SwiftData model reference. The detail panel observes the selected record with `@Query`, so edits and deletion are reflected without retaining detached backing data.
+- Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods.
+- Type, origin, text, multiple-category and sort filters are applied to the active period. The category spending chart reuses `DashboardCalculator.categoryTotals` and `SpendingBreakdownCard`.
 - Transactions store signed amounts; direction is inferred from the sign in budget calculations.
 - Categories use a custom category ID with a legacy enum fallback.
 

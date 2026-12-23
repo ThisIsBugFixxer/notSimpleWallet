@@ -1,0 +1,69 @@
+import Foundation
+
+enum TransactionPeriodMode: String, CaseIterable, Identifiable {
+    case monthly = "Monthly"
+    case weekly = "Weekly"
+    case yearly = "Yearly"
+    case custom = "Custom"
+
+    var id: String { rawValue }
+}
+
+enum TransactionPeriodCalculator {
+    static func period(
+        mode: TransactionPeriodMode,
+        anchorDate: Date,
+        customStart: Date,
+        customEnd: Date,
+        walletStartDay: Int,
+        calendar: Calendar = .current
+    ) -> BudgetPeriod? {
+        switch mode {
+        case .monthly:
+            // This is the same financial-month calculation used by the dashboard.
+            return BudgetPeriodCalculator.currentPeriod(
+                containing: anchorDate,
+                startDay: walletStartDay,
+                calendar: calendar
+            )
+
+        case .weekly:
+            guard let interval = calendar.dateInterval(of: .weekOfYear, for: anchorDate),
+                  let end = calendar.date(byAdding: .day, value: -1, to: interval.end) else {
+                return nil
+            }
+            return BudgetPeriod(
+                startDate: calendar.startOfDay(for: interval.start),
+                endDate: calendar.startOfDay(for: end)
+            )
+
+        case .yearly:
+            guard let interval = calendar.dateInterval(of: .year, for: anchorDate),
+                  let end = calendar.date(byAdding: .day, value: -1, to: interval.end) else {
+                return nil
+            }
+            return BudgetPeriod(
+                startDate: calendar.startOfDay(for: interval.start),
+                endDate: calendar.startOfDay(for: end)
+            )
+
+        case .custom:
+            let start = calendar.startOfDay(for: min(customStart, customEnd))
+            let end = calendar.startOfDay(for: max(customStart, customEnd))
+            return BudgetPeriod(startDate: start, endDate: end)
+        }
+    }
+
+    static func label(for period: BudgetPeriod, calendar: Calendar = .current) -> String {
+        let formatter = DateFormatter()
+        formatter.locale = Locale(identifier: "en_GB")
+        formatter.timeZone = calendar.timeZone
+        let sameYear = calendar.component(.year, from: period.startDate) ==
+            calendar.component(.year, from: period.endDate)
+        formatter.dateFormat = sameYear ? "d MMMM" : "d MMMM yyyy"
+        let start = formatter.string(from: period.startDate)
+        formatter.dateFormat = "d MMMM yyyy"
+        let end = formatter.string(from: period.endDate)
+        return "\(start) – \(end)"
+    }
+}
