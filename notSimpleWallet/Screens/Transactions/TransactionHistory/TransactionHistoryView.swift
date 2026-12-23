@@ -8,6 +8,7 @@ struct TransactionHistoryView: View {
     let wallet: Wallet
 
     @Environment(AppDependencies.self) private var dependencies
+    @Environment(AppRouter.self) private var router
     @FocusState private var isSearchFocused: Bool
     @State private var shouldFocusSearchWhenFiltersAppear = false
     @State private var wideLayout = false
@@ -179,13 +180,6 @@ struct TransactionHistoryView: View {
         .navigationTitle("Transactions")
         .toolbar {
             if !isWideLayout {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button { presentSearch() } label: {
-                        Image(systemName: "magnifyingglass")
-                    }
-                    .accessibilityLabel("Search transactions")
-                }
-
                 ToolbarItem(placement: .primaryAction) {
                     Button { compactFilterPresented = true } label: {
                         Label("Filters", systemImage: "slider.horizontal.3")
@@ -221,6 +215,14 @@ struct TransactionHistoryView: View {
         .onChange(of: filteredSnapshots.map(\.id)) { _, visibleIDs in
             if let selectedTransactionID, !visibleIDs.contains(selectedTransactionID) {
                 self.selectedTransactionID = nil
+            }
+        }
+        .onAppear {
+            handlePendingSearchRequest()
+        }
+        .onChange(of: router.showTransactionSearch) { _, requested in
+            if requested {
+                handlePendingSearchRequest()
             }
         }
         .onChange(of: compactFilterPresented) { _, presented in
@@ -623,7 +625,10 @@ struct TransactionHistoryView: View {
         .background(TransactionSurfaceColor.grouped)
     }
 
-    private func presentSearch() {
+    private func handlePendingSearchRequest() {
+        guard router.showTransactionSearch else { return }
+
+        router.showTransactionSearch = false
         shouldFocusSearchWhenFiltersAppear = true
         compactFilterPresented = true
     }
