@@ -54,7 +54,8 @@ final class AppDependencies {
         self.cacheManager = cacheManager
 
         self.walletManager = WalletManager(
-            context: context
+            context: context,
+            cacheManager: cacheManager
         )
 
         self.transactionManager = TransactionManager(

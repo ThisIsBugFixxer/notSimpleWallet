@@ -11,9 +11,14 @@ import SwiftData
 final class WalletManager {
     
     private let context: ModelContext
+    private let cacheManager: CacheManager?
     
-    init(context: ModelContext) {
+    init(
+        context: ModelContext,
+        cacheManager: CacheManager? = nil
+    ) {
         self.context = context
+        self.cacheManager = cacheManager
     }
     
     // MARK: - CREATE
@@ -133,6 +138,10 @@ final class WalletManager {
         wallet.currencyCode = currencyCode
         wallet.budgetAmount = budgetAmount
         wallet.periodStartDay = periodStartDay
+        
+        // The cached budget summary depends on the budget amount and the
+        // period start day, so mark it outdated.
+        try cacheManager?.invalidate(walletID: wallet.id)
         
         try context.save()
     }

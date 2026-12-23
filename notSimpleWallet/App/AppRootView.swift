@@ -26,17 +26,10 @@ struct AppRootView: View {
 
         Group {
 
-#if os(macOS)
-            MacRootLayout(
+            PlatformRootLayout(
                 wallets: wallets,
                 activeWallet: activeWallet
             )
-#else
-            IOSRootLayout(
-                wallets: wallets,
-                activeWallet: activeWallet
-            )
-#endif
         }
 
         // MARK: - Add Transaction Sheet

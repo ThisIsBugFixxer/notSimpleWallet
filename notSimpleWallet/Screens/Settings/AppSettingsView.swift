@@ -6,9 +6,6 @@ struct AppSettingsView: View {
 
     @Environment(AppRouter.self) private var router
     @Environment(\.dismiss) private var dismiss
-#if os(iOS)
-    @AppStorage("addTransactionPanelPosition") private var addTransactionPanelPosition = "right"
-#endif
 
     var body: some View {
         @Bindable var router = router
@@ -31,21 +28,9 @@ struct AppSettingsView: View {
                     }
                 }
 
-#if os(iOS)
-                Section("Add Transaction Panel") {
-                    Picker("Position", selection: $addTransactionPanelPosition) {
-                        Text("Left").tag("left")
-                        Text("Middle").tag("centre")
-                        Text("Right").tag("right")
-
-                    }
-                    .pickerStyle(.segmented)
-                }
-#endif
+                PlatformSettingsSections()
             }
-#if os(iOS)
-            .listStyle(.insetGrouped)
-#endif
+            .insetGroupedListOnIOS()
             .navigationTitle("Settings")
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

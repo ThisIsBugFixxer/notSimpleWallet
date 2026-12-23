@@ -118,4 +118,22 @@ final class RecurringCreationFlowTests: XCTestCase {
         XCTAssertEqual(before.totalExpenses, 30)
         XCTAssertEqual(after.totalExpenses, 25)
     }
+
+    func testEditingWalletBudgetMarksCachedSummaryDirty() throws {
+        let (dependencies, wallet) = try makeDependencies()
+        let summary = try dependencies.cacheManager.budgetSummary(for: wallet)
+        XCTAssertFalse(summary.isDirty)
+
+        try dependencies.walletManager.updateWallet(
+            wallet,
+            name: wallet.name,
+            currencyCode: wallet.currencyCode,
+            budgetAmount: 2000,
+            periodStartDay: wallet.periodStartDay
+        )
+
+        let summaries = try dependencies.modelContainer.mainContext
+            .fetch(FetchDescriptor<BudgetSummary>())
+        XCTAssertTrue(summaries.allSatisfy { $0.isDirty })
+    }
 }
