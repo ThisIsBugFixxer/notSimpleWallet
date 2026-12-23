@@ -11,62 +11,99 @@ struct TransactionDetailsForm: View {
     let onDelete: () -> Void
 
     var body: some View {
-        Form {
-            Section("Transaction Details") {
-                LabeledContent("Amount") {
-                    Text(
-                        MoneyFormatter.signedAmount(
-                            transaction.amount,
-                            currencyCode: currencyCode
-                        )
-                    )
-                    .fontWeight(.semibold)
-                }
+        GeometryReader { geometry in
+            let stacksFields = geometry.size.width < 540
 
-                LabeledContent("Category") {
-                    HStack(spacing: 8) {
-                        if let category {
-                            CategoryIconView(category: category, size: 24)
-                            Text(category.name)
-                        } else {
-                            Text(transaction.category.rawValue)
+            Form {
+                Section("Transaction Details") {
+                    detailField("Amount", stacksLabel: stacksFields) {
+                        Text(
+                            MoneyFormatter.signedAmount(
+                                transaction.amount,
+                                currencyCode: currencyCode
+                            )
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                    }
+
+                    detailField("Category", stacksLabel: stacksFields) {
+                        HStack(spacing: 8) {
+                            if let category {
+                                CategoryIconView(category: category, size: 18)
+                                Text(category.name)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text(transaction.category.rawValue)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
                         }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+
+                    detailField("Date", stacksLabel: stacksFields) {
+                        Text(transaction.date.formatted(date: .long, time: .omitted))
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    detailField("Wallet", stacksLabel: stacksFields) {
+                        Text(walletName)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+
+                    detailField("Origin", stacksLabel: stacksFields) {
+                        Text(transaction.origin == .manual ? "Manual" : "Recurring")
                     }
                 }
 
-                LabeledContent("Date") {
-                    Text(transaction.date.formatted(date: .long, time: .omitted))
+                if !transaction.note.isEmpty {
+                    Section("Note") {
+                        Text(transaction.note)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
                 }
 
-                LabeledContent(
-                    "Wallet",
-                    value: walletName
-                )
+                Section("Actions") {
+                    Button {
+                        onEdit()
+                    } label: {
+                        Label("Edit Transaction", systemImage: "pencil")
+                    }
 
-                LabeledContent(
-                    "Origin",
-                    value: transaction.origin == .manual ? "Manual" : "Recurring"
-                )
+                    Button(role: .destructive) {
+                        onDelete()
+                    } label: {
+                        Label("Delete Transaction", systemImage: "trash")
+                    }
+                }
             }
+            .font(.subheadline)
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+        }
+        .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity)
+    }
 
-            if !transaction.note.isEmpty {
-                Section("Note") {
-                    Text(transaction.note)
-                }
+    @ViewBuilder
+    private func detailField<Value: View>(
+        _ title: String,
+        stacksLabel: Bool,
+        @ViewBuilder value: () -> Value
+    ) -> some View {
+        if stacksLabel {
+            VStack(alignment: .leading, spacing: 3) {
+                Text(title)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                value()
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-
-            Section("Actions") {
-                Button {
-                    onEdit()
-                } label: {
-                    Label("Edit Transaction", systemImage: "pencil")
-                }
-
-                Button(role: .destructive) {
-                    onDelete()
-                } label: {
-                    Label("Delete Transaction", systemImage: "trash")
-                }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, 2)
+        } else {
+            LabeledContent(title) {
+                value()
             }
         }
     }

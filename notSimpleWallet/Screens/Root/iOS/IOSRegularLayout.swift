@@ -44,19 +44,19 @@ struct IOSRegularLayout: View {
                         SelectedSectionView(activeWallet: activeWallet)
                             .toolbar {
 
-                                ToolbarItem(placement: .topBarLeading) {
-                                    Button {
-                                        withAnimation {
-                                            layout.columnVisibility =
-                                                layout.columnVisibility == .detailOnly
-                                                ? .all
-                                                : .detailOnly
-                                        }
-                                    } label: {
-                                        Image(systemName: "sidebar.left")
-                                    }
-                                    .accessibilityLabel("Toggle navigation")
-                                }
+//                                ToolbarItem(placement: .topBarLeading) {
+//                                    Button {
+//                                        withAnimation {
+//                                            layout.columnVisibility =
+//                                                layout.columnVisibility == .detailOnly
+//                                                ? .all
+//                                                : .detailOnly
+//                                        }
+//                                    } label: {
+//                                        Image(systemName: "sidebar.left")
+//                                    }
+//                                    .accessibilityLabel("Toggle navigation")
+//                                }
 
                                 ToolbarItem(placement: .topBarTrailing) {
                                     Button {
