@@ -12,7 +12,7 @@ notSimpleWallet is built to feel like a built-in Apple app. These rules guide ev
 2. **Money must be right.** Store it as `Decimal`, respect each wallet's period start day and test the rules.
 3. **Native on each platform.** Platform code lives in platform folders (small `#if` helpers in `PlatformModifiers.swift`), and shared UI is written once.
 4. **Wire dependencies in one place,** so tests can build the whole stack in memory.
-5. **Deleting data must never crash the UI.** Rows that can outlive a record use `TransactionSnapshot`.
+5. **Deleting data must never crash the UI.** Rows that can outlive a record use a snapshot, such as `TransactionSnapshot`.
 6. **Follow the user's locale** for dates and amounts.
 
 ## 2. Architecture at a glance
@@ -165,7 +165,7 @@ Use `TransactionSnapshot` when a view or row may outlive the underlying SwiftDat
 
 A snapshot is a plain value copy of the transaction fields needed by the UI. It prevents the UI from reading a deleted SwiftData backing object.
 
-History rows, recent-transaction rows and transaction details display snapshots. `RecentTransactionsCard` receives models and converts them when it renders. Recurring-rule rows still read `RecurringTransaction` models directly, as there is no rule snapshot yet.
+History rows, recent-transaction rows and transaction details display snapshots. `RecentTransactionsCard` receives models and converts them when it renders. Recurring-rule rows use `RecurringTransactionSnapshot` in the same way and delete by ID.
 
 When adding a new screen that retains selected transaction state, prefer storing the transaction ID or a snapshot rather than keeping a model reference across a deletion boundary. Re-fetch the model through `TransactionManager` when an operation needs to update or delete it.
 
@@ -179,7 +179,7 @@ Category setup and migration are initiated by the root view through `CategoryMan
 
 ## 9. Calculators and formatting
 
-Calculators contain no SwiftUI and never use a `ModelContext`. Several currently take `@Model` objects as read-only inputs; prefer plain values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
+Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
@@ -249,7 +249,7 @@ These notes describe the code on the `refactor/transaction-history-calculator` b
 - Recurring-rule editing is currently unsupported by `RecurringTransactionManager`; replacing a rule is the supported path.
 - `TransactionHistoryView` uses an adaptive single-column / split presentation. On iOS it uses two panes when the Transactions content column is at least 680 points wide, in any orientation; narrower layouts keep the list full-width, open filters from a toolbar button and present details as a sheet. macOS always uses two panes. The width rule is `PlatformLayout.usesTwoPanes` in `Widgets/PlatformModifiers.swift`. Search is a field in `TransactionFilterPanel`.
 - Both layouts keep the selected transaction ID rather than a SwiftData model reference. `TransactionDetailContent` observes the record with `@Query` and handles edit and delete for both the sheet and the panel.
-- Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods. The filter supports All, Daily, Weekly, Monthly, Yearly and Custom scopes. All is unbounded; the spending breakdown uses the same selected date scope as the transaction list. All groups by the wallet's configured financial months, Daily is ungrouped, Weekly groups by day, Monthly groups by week ranges clipped to the wallet financial month, Yearly groups by month, and Custom has no date-group headers.
+- Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods. The filter supports All, Daily, Weekly, Monthly, Yearly and Custom scopes. All is unbounded; the spending breakdown uses the same selected date scope as the transaction list. All groups by the wallet's configured financial months, Daily is ungrouped, Weekly groups by day, Monthly groups by week ranges clipped to the wallet financial month, Yearly groups by month, and Custom has no date-group headers. Sorting by Largest removes the headers in every scope.
 - `TransactionHistoryCalculator` applies the type, origin, text, multiple-category and sort filters to the active period, and the view calculates it once per update. The category chart ignores the category selection so other categories stay available. It reuses `DashboardCalculator.categoryTotals` and the interactive `SpendingBreakdownCard`: Transactions binds the card's tap callback to its multi-select filter, while Dashboard uses a local single selection that only updates the card total.
 - Transactions store signed amounts; direction is inferred from the sign in budget calculations.
 - Categories use a custom category ID with a legacy enum fallback.
