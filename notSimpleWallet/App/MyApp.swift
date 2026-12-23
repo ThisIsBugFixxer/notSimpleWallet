@@ -1,17 +1,16 @@
-
 import SwiftUI
 import SwiftData
 
 @main
 struct MyApp: App {
 
-    // Store DataManager for the lifetime of the app.
-    private let dataManager: DataManager
+    // Created once and kept for the lifetime of the app.
+    private let dependencies: AppDependencies
 
-    // Initialise the database when the app starts.
+    // Initialise the database and managers when the app starts.
     init() {
         do {
-            self.dataManager = try DataManager()
+            self.dependencies = try AppDependencies()
         } catch {
             fatalError("Database initialisation failed: \(error)")
         }
@@ -19,14 +18,9 @@ struct MyApp: App {
 
     var body: some Scene {
         WindowGroup {
-            AppRootView(
-                walletManager: dataManager.walletManager,
-                transactionManager: dataManager.transactionManager,
-                recurringTransactionManager: dataManager.recurringTransactionManager,
-                cacheManager: dataManager.cacheManager
-            )
+            AppRootView()
+                .environment(dependencies)
         }
-        .modelContainer(dataManager.modelContainer)
+        .modelContainer(dependencies.modelContainer)
     }
 }
-
