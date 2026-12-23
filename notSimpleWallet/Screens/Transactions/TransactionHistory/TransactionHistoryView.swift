@@ -654,7 +654,7 @@ struct TransactionHistoryView: View {
                 .foregroundStyle(tint)
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
-            Text("selected period")
+            Text(periodMode == .all ? "all time" : "selected period")
                 .font(.caption2)
                 .foregroundStyle(.secondary)
         }
