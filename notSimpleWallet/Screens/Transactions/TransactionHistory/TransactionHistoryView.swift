@@ -8,7 +8,6 @@ struct TransactionHistoryView: View {
     let wallet: Wallet
 
     @Environment(AppDependencies.self) private var dependencies
-    @Environment(AppRouter.self) private var router
     @FocusState private var isSearchFocused: Bool
     @State private var shouldFocusSearchWhenFiltersAppear = false
     @State private var wideLayout = false
@@ -180,6 +179,13 @@ struct TransactionHistoryView: View {
         .navigationTitle("Transactions")
         .toolbar {
             if !isWideLayout {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { presentSearch() } label: {
+                        Image(systemName: "magnifyingglass")
+                    }
+                    .accessibilityLabel("Search transactions")
+                }
+
                 ToolbarItem(placement: .primaryAction) {
                     Button { compactFilterPresented = true } label: {
                         Label("Filters", systemImage: "slider.horizontal.3")
@@ -215,14 +221,6 @@ struct TransactionHistoryView: View {
         .onChange(of: filteredSnapshots.map(\.id)) { _, visibleIDs in
             if let selectedTransactionID, !visibleIDs.contains(selectedTransactionID) {
                 self.selectedTransactionID = nil
-            }
-        }
-        .onAppear {
-            handlePendingSearchRequest()
-        }
-        .onChange(of: router.showTransactionSearch) { _, requested in
-            if requested {
-                handlePendingSearchRequest()
             }
         }
         .onChange(of: compactFilterPresented) { _, presented in
@@ -425,21 +423,34 @@ struct TransactionHistoryView: View {
         }
 
         let calendar = Calendar.current
-        let groupingComponent: Calendar.Component
-        switch periodMode {
-        case .all, .yearly:
-            groupingComponent = .month
-        case .weekly:
-            groupingComponent = .day
-        case .monthly:
-            groupingComponent = .weekOfYear
-        case .daily, .custom:
-            groupingComponent = .day
-        }
+        let groups: [Date: [TransactionSnapshot]]
 
-        let groups = Dictionary(grouping: filteredSnapshots) { item in
-            calendar.dateInterval(of: groupingComponent, for: item.date)?.start
-                ?? calendar.startOfDay(for: item.date)
+        if periodMode == .all {
+            // Partition all history into wallet-specific financial months.
+            groups = Dictionary(grouping: filteredSnapshots) { item in
+                TransactionPeriodCalculator.financialMonth(
+                    containing: item.date,
+                    walletStartDay: wallet.periodStartDay,
+                    calendar: calendar
+                )?.startDate ?? calendar.startOfDay(for: item.date)
+            }
+        } else {
+            let groupingComponent: Calendar.Component
+            switch periodMode {
+            case .all, .yearly:
+                groupingComponent = .month
+            case .weekly:
+                groupingComponent = .day
+            case .monthly:
+                groupingComponent = .weekOfYear
+            case .daily, .custom:
+                groupingComponent = .day
+            }
+
+            groups = Dictionary(grouping: filteredSnapshots) { item in
+                calendar.dateInterval(of: groupingComponent, for: item.date)?.start
+                    ?? calendar.startOfDay(for: item.date)
+            }
         }
         let keys = groups.keys.sorted { sort == .oldest ? $0 < $1 : $0 > $1 }
 
@@ -455,7 +466,14 @@ struct TransactionHistoryView: View {
     private func groupTitle(for date: Date, calendar: Calendar) -> String? {
         switch periodMode {
         case .all:
-            return date.formatted(.dateTime.month(.wide).year())
+            guard let period = TransactionPeriodCalculator.financialMonth(
+                containing: date,
+                walletStartDay: wallet.periodStartDay,
+                calendar: calendar
+            ) else {
+                return date.formatted(.dateTime.month(.wide).year())
+            }
+            return TransactionPeriodCalculator.label(for: period, calendar: calendar)
         case .weekly:
             return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
         case .monthly:
@@ -605,22 +623,9 @@ struct TransactionHistoryView: View {
         .background(TransactionSurfaceColor.grouped)
     }
 
-    private func handlePendingSearchRequest() {
-        guard router.showTransactionSearch else { return }
-
-        router.showTransactionSearch = false
-        selectedTransactionID = nil
+    private func presentSearch() {
         shouldFocusSearchWhenFiltersAppear = true
-
-        if compactFilterPresented {
-            Task { @MainActor in
-                await Task.yield()
-                isSearchFocused = true
-                shouldFocusSearchWhenFiltersAppear = false
-            }
-        } else {
-            compactFilterPresented = true
-        }
+        compactFilterPresented = true
     }
 
     private func summaryMetric(title: String, amount: Decimal, tint: Color) -> some View {

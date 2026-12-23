@@ -25,6 +25,35 @@ final class TransactionPeriodCalculatorTests: XCTestCase {
         )
     }
 
+    func testFinancialMonthGroupingUsesWalletStartDayAcrossCalendarMonths() throws {
+        let novemberDate = TestSupport.noon(2026, 11, 20)
+        let decemberDate = TestSupport.noon(2026, 12, 14)
+        let nextFinancialMonthDate = TestSupport.noon(2026, 12, 15)
+
+        let novemberPeriod = try XCTUnwrap(TransactionPeriodCalculator.financialMonth(
+            containing: novemberDate,
+            walletStartDay: 15,
+            calendar: calendar
+        ))
+        let decemberPeriod = try XCTUnwrap(TransactionPeriodCalculator.financialMonth(
+            containing: decemberDate,
+            walletStartDay: 15,
+            calendar: calendar
+        ))
+        let nextPeriod = try XCTUnwrap(TransactionPeriodCalculator.financialMonth(
+            containing: nextFinancialMonthDate,
+            walletStartDay: 15,
+            calendar: calendar
+        ))
+
+        XCTAssertEqual(novemberPeriod, decemberPeriod)
+        XCTAssertNotEqual(novemberPeriod.startDate, nextPeriod.startDate)
+        XCTAssertEqual(
+            TransactionPeriodCalculator.label(for: novemberPeriod, calendar: calendar),
+            "15 November – 14 December 2026"
+        )
+    }
+
     func testMonthlyPeriodAfterStartDayMovesToCurrentFinancialMonth() throws {
         let result = try XCTUnwrap(TransactionPeriodCalculator.period(
             mode: .monthly,

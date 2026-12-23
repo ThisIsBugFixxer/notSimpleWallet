@@ -43,17 +43,6 @@ struct CompactSidebarView: View {
             // Navigation Options
             List {
                 Section {
-                    Button {
-                        router.selectedSection = .transactions
-                        router.showTransactionSearch = true
-                        layout.isCompactSidebarPresented = false
-                    } label: {
-                        Label("Search", systemImage: "magnifyingglass")
-                    }
-                    .accessibilityHint("Search transactions")
-                }
-
-                Section {
                     ForEach(AppSection.allCases, id: \.self) { section in
                         SidebarNavigationButton(
                             section: section,

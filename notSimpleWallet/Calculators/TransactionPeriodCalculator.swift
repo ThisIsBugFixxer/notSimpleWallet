@@ -30,10 +30,9 @@ enum TransactionPeriodCalculator {
             return BudgetPeriod(startDate: day, endDate: day)
 
         case .monthly:
-            // This is the same financial-month calculation used by the dashboard.
-            return BudgetPeriodCalculator.currentPeriod(
+            return financialMonth(
                 containing: anchorDate,
-                startDay: walletStartDay,
+                walletStartDay: walletStartDay,
                 calendar: calendar
             )
 
@@ -62,6 +61,19 @@ enum TransactionPeriodCalculator {
             let end = calendar.startOfDay(for: max(customStart, customEnd))
             return BudgetPeriod(startDate: start, endDate: end)
         }
+    }
+
+    /// Resolves a wallet's configured financial month for any transaction date.
+    static func financialMonth(
+        containing date: Date,
+        walletStartDay: Int,
+        calendar: Calendar = .current
+    ) -> BudgetPeriod? {
+        BudgetPeriodCalculator.currentPeriod(
+            containing: date,
+            startDay: walletStartDay,
+            calendar: calendar
+        )
     }
 
     static func label(for period: BudgetPeriod, calendar: Calendar = .current) -> String {

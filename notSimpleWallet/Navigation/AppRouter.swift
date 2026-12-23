@@ -12,8 +12,6 @@ final class AppRouter {
 
     var showAddTransaction = false
     var showSettings = false
-    /// Requests that the Transactions screen opens its filter panel and focuses Search.
-    var showTransactionSearch = false
 
     /// The selected wallet, falling back to the default wallet, then the first.
     func activeWallet(in wallets: [Wallet]) -> Wallet? {
