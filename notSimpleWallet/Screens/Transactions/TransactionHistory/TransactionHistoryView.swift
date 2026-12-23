@@ -316,105 +316,21 @@ struct TransactionHistoryView: View {
     }
 
     private func filterPanel(compact: Bool, figures: TransactionHistoryFigures) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("Filters")
-                        .font(.title2.weight(.bold))
-                    Spacer()
-                    Button("Reset") { resetFilters() }
-                        .font(.subheadline.weight(.semibold))
-                }
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Search")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Search transactions", text: $searchText)
-                            .textFieldStyle(.plain)
-                            .focused($isSearchFocused)
-                        if !searchText.isEmpty {
-                            Button { searchText = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(11)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 11))
-                }
-
-                HStack(spacing: 10) {
-                    summaryMetric(title: "Spent", amount: figures.expenseTotal, tint: .primary)
-                    summaryMetric(title: "Income", amount: figures.incomeTotal, tint: .green)
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Matches")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("\(figures.transactions.count)")
-                            .font(.title2.weight(.semibold))
-                            .monospacedDigit()
-                        Text("transactions")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 13))
-                }
-
-                filterSection("PERIOD") {
-                    filterChips(TransactionPeriodMode.allCases, selection: $periodMode)
-                    if periodMode == .custom {
-                        DatePicker("Start date", selection: $customStart, displayedComponents: .date)
-                        DatePicker("End date", selection: $customEnd, displayedComponents: .date)
-                    }
-                }
-
-                SpendingBreakdownCard(
-                    categoryTotals: figures.categoryTotals,
-                    totalExpenses: figures.expenseTotal,
-                    currencyCode: wallet.currencyCode.rawValue,
-                    donutDiameter: compact ? 96 : 120,
-                    selectedCategoryIDs: selectedCategoryIDs,
-                    onCategoryTap: { category in
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            if selectedCategoryIDs.contains(category.id) {
-                                selectedCategoryIDs.remove(category.id)
-                            } else {
-                                selectedCategoryIDs.insert(category.id)
-                            }
-                        }
-                    },
-                    totalTitle: selectedCategoryIDs.isEmpty
-                        ? "Total spending"
-                        : "Selected category spending",
-                    displayedTotal: figures.expenseTotal
-                )
-                .frame(minHeight: 0)
-
-                filterSection("TYPE") {
-                    filterChips(TransactionTypeFilter.allCases, selection: $transactionType)
-                }
-
-                filterSection("ORIGIN") {
-                    filterChips(TransactionOriginFilter.allCases, selection: $origin)
-                }
-
-                filterSection("SORT BY") {
-                    filterChips(TransactionSort.allCases, selection: $sort)
-                }
-            }
-            .padding(compact ? 16 : 22)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background(Color.surfaceGrouped)
+        TransactionFilterPanel(
+            compact: compact,
+            figures: figures,
+            currencyCode: wallet.currencyCode.rawValue,
+            searchText: $searchText,
+            isSearchFocused: $isSearchFocused,
+            periodMode: $periodMode,
+            customStart: $customStart,
+            customEnd: $customEnd,
+            selectedCategoryIDs: $selectedCategoryIDs,
+            transactionType: $transactionType,
+            origin: $origin,
+            sort: $sort,
+            onReset: resetFilters
+        )
     }
 
     private func handlePendingSearchRequest() {
@@ -423,85 +339,6 @@ struct TransactionHistoryView: View {
         router.showTransactionSearch = false
         shouldFocusSearchWhenFiltersAppear = true
         compactFilterPresented = true
-    }
-
-    private func summaryMetric(title: String, amount: Decimal, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(MoneyFormatter.wholeAmount(amount, currencyCode: wallet.currencyCode.rawValue))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(periodMode == .all ? "all time" : "selected period")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 13))
-    }
-
-    private func filterSection<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(title)
-                    .font(.caption.weight(.bold))
-                    .tracking(0.8)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            content()
-        }
-    }
-
-    private func filterChips<Option: Hashable & Identifiable & RawRepresentable>(
-        _ options: [Option],
-        selection: Binding<Option>
-    ) -> some View where Option.RawValue == String {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                ForEach(options) { option in
-                    chip(option, selection: selection)
-                }
-            }
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 88), alignment: .leading)],
-                alignment: .leading,
-                spacing: 7
-            ) {
-                ForEach(options) { option in
-                    chip(option, selection: selection)
-                }
-            }
-        }
-    }
-
-    private func chip<Option: Hashable & Identifiable & RawRepresentable>(
-        _ option: Option,
-        selection: Binding<Option>
-    ) -> some View where Option.RawValue == String {
-        let active = selection.wrappedValue == option
-        return Button {
-            selection.wrappedValue = option
-        } label: {
-            Text(option.rawValue)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .foregroundStyle(active ? Color.white : Color.primary)
-                .background(
-                    active ? Color.accentColor : Color.surfaceTertiary,
-                    in: Capsule()
-                )
-        }
-        .buttonStyle(.plain)
     }
 
     private func resolvedCategory(for transaction: TransactionSnapshot) -> TransactionCategory? {
