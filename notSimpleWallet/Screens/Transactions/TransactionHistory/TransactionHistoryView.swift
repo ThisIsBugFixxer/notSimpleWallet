@@ -381,10 +381,7 @@ struct TransactionHistoryView: View {
 
     private func deleteTransaction(_ snapshot: TransactionSnapshot) {
         do {
-            guard let transaction = try dependencies.transactionManager.fetchTransaction(id: snapshot.id) else {
-                throw TransactionManagerError.transactionNotFound
-            }
-            try dependencies.transactionManager.deleteTransaction(transaction)
+            try dependencies.transactionManager.deleteTransaction(id: snapshot.id)
             if selectedTransactionID == snapshot.id {
                 selectedTransactionID = nil
             }

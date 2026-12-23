@@ -191,6 +191,13 @@ final class TransactionManager {
         try context.save()
     }
 
+    func deleteTransaction(id: UUID) throws {
+        guard let transaction = try fetchTransaction(id: id) else {
+            throw TransactionManagerError.transactionNotFound
+        }
+        try deleteTransaction(transaction)
+    }
+
     // MARK: - Validation
 
     private func validate(
