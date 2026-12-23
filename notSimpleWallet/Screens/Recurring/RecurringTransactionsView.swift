@@ -12,13 +12,15 @@ struct RecurringTransactionsView: View {
     @Query(sort: \TransactionCategory.name)
     private var categories: [TransactionCategory]
 
-    @State private var ruleToDelete: RecurringTransaction?
+    @State private var ruleIDToDelete: UUID?
     @State private var showDeleteConfirmation = false
     @State private var showError = false
     @State private var errorMessage = ""
 
-    private var walletRules: [RecurringTransaction] {
-        allRules.filter { $0.walletID == wallet.id }
+    private var walletRules: [RecurringTransactionSnapshot] {
+        allRules
+            .filter { $0.walletID == wallet.id }
+            .map(RecurringTransactionSnapshot.init)
     }
 
     var body: some View {
@@ -34,7 +36,7 @@ struct RecurringTransactionsView: View {
                     recurringRuleRow(rule)
                         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                             Button(role: .destructive) {
-                                ruleToDelete = rule
+                                ruleIDToDelete = rule.id
                                 showDeleteConfirmation = true
                             } label: {
                                 Label("Delete", systemImage: "trash")
@@ -42,7 +44,7 @@ struct RecurringTransactionsView: View {
                         }
                         .contextMenu {
                             Button(role: .destructive) {
-                                ruleToDelete = rule
+                                ruleIDToDelete = rule.id
                                 showDeleteConfirmation = true
                             } label: {
                                 Label("Delete Rule", systemImage: "trash")
@@ -61,7 +63,7 @@ struct RecurringTransactionsView: View {
                 deleteSelectedRule()
             }
             Button("Cancel", role: .cancel) {
-                ruleToDelete = nil
+                ruleIDToDelete = nil
             }
         } message: {
             Text("Existing transactions created by this rule will remain in your wallet.")
@@ -81,8 +83,12 @@ struct RecurringTransactionsView: View {
         }
     }
 
-    private func recurringRuleRow(_ rule: RecurringTransaction) -> some View {
-        let category = resolvedCategory(for: rule)
+    private func recurringRuleRow(_ rule: RecurringTransactionSnapshot) -> some View {
+        let category = TransactionCategoryResolver.matchingCategory(
+            categoryID: rule.categoryID,
+            legacyName: rule.category.rawValue,
+            categories: categories
+        )
 
         return HStack(spacing: 12) {
             if let category {
@@ -110,7 +116,7 @@ struct RecurringTransactionsView: View {
 
             Spacer()
 
-            Text(rule.amount.formatted(.currency(code: wallet.currencyCode.rawValue)))
+            Text(MoneyFormatter.fullAmount(rule.amount, currencyCode: wallet.currencyCode.rawValue))
                 .fontWeight(.semibold)
                 .monospacedDigit()
         }
@@ -118,21 +124,11 @@ struct RecurringTransactionsView: View {
         .contentShape(Rectangle())
     }
 
-    private func resolvedCategory(for rule: RecurringTransaction) -> TransactionCategory? {
-        if let id = rule.categoryID,
-           let match = categories.first(where: { $0.id == id }) {
-            return match
-        }
-        return categories.first {
-            $0.name.caseInsensitiveCompare(rule.category.rawValue) == .orderedSame
-        }
-    }
-
     private func deleteSelectedRule() {
-        guard let rule = ruleToDelete else { return }
+        guard let ruleID = ruleIDToDelete else { return }
         do {
-            try recurringTransactionManager.deleteRecurringRule(rule)
-            ruleToDelete = nil
+            try recurringTransactionManager.deleteRecurringRule(id: ruleID)
+            ruleIDToDelete = nil
         } catch {
             errorMessage = error.localizedDescription
             showError = true
