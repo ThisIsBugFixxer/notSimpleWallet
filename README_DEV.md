@@ -98,7 +98,7 @@ Do not assume that a financial month starts on day 1.
 
 Use `BudgetPeriodCalculator` and `FinancialPeriodRules` for period boundaries. A wallet's `periodStartDay` defines its monthly cycle. The effective day is adjusted for shorter calendar months.
 
-Use the shared calculator rather than writing date-boundary logic independently in a screen, manager or widget. Be careful with inclusive end dates: query code should convert the final day to an exclusive next-day boundary where appropriate.
+Use the shared calculator rather than writing date-boundary logic independently in a screen, manager or widget. Period end dates are inclusive: use `BudgetPeriod.dateRange(calendar:)` to get the exclusive next-day boundary for filtering and queries.
 
 ### Income and expenses
 
@@ -153,13 +153,13 @@ Category setup and migration are initiated by the root view through `CategoryMan
 
 ## 8. Calculators and formatting
 
-Calculators should work with plain values and contain no SwiftUI presentation code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
+Calculators should work with plain values and contain no SwiftUI presentation code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
 - `TransactionCategoryColor` and the colour initialisers for category colours.
 
-Do not hand-roll currency strings or category colour parsing in each view.
+Do not hand-roll currency strings or category colour parsing in each view. Read typed amounts with `MoneyFormatter.amount(from:)` and prefill amount fields with `MoneyFormatter.editingText(for:)`, so both follow the user's decimal separator. Do not hardcode a locale in app code; tests pass one explicitly.
 
 ## 9. UI and reusable widgets
 
@@ -178,6 +178,8 @@ The existing suite includes coverage for:
 - Budget screen calculations
 - Budget/recurring date calculations
 - Transaction category resolution
+- Transaction history filtering, sorting and grouping
+- Transaction period calculation
 - Transaction form validation
 - Money formatting
 - Recurring transaction creation flows
@@ -219,10 +221,10 @@ These notes describe the code on the current `main` branch inspected when this d
 
 - The current recurring generator creates eligible current-period occurrences and does not backfill every missed period.
 - Recurring-rule editing is currently unsupported by `RecurringTransactionManager`; replacing a rule is the supported path.
-- `TransactionHistoryView` uses an adaptive single-column / split presentation. On iOS it only uses the two-pane layout in landscape when at least 840 points are available; narrower layouts keep the list full-width and present details as a sheet. The split reserves a flexible list column and a wider detail/filter column. Transaction rows wrap within the available list width, and detail fields stack vertically in narrow panes. The compact iOS root toolbar adds a Search action only while Transactions is selected; it opens that screen's filter panel and focuses the search field.
-- The wide layout stores the selected transaction ID rather than a SwiftData model reference. The detail panel observes the selected record with `@Query`, so edits and deletion are reflected without retaining detached backing data.
+- `TransactionHistoryView` uses an adaptive single-column / split presentation. On iOS it uses two panes when the Transactions content column is at least 680 points wide, in any orientation; narrower layouts keep the list full-width, open filters from a toolbar button and present details as a sheet. macOS always uses two panes. The width rule is `PlatformLayout.usesTwoPanes` in `Widgets/PlatformModifiers.swift`. Search is a field in `TransactionFilterPanel`.
+- Both layouts keep the selected transaction ID rather than a SwiftData model reference. `TransactionDetailContent` observes the record with `@Query` and handles edit and delete for both the sheet and the panel.
 - Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods. The filter supports All, Daily, Weekly, Monthly, Yearly and Custom scopes. All is unbounded; the spending breakdown uses the same selected date scope as the transaction list. All groups by the wallet's configured financial months, Daily is ungrouped, Weekly groups by day, Monthly groups by week ranges clipped to the wallet financial month, Yearly groups by month, and Custom has no date-group headers.
-- Type, origin, text, multiple-category and sort filters are applied to the active period. The category spending chart reuses `DashboardCalculator.categoryTotals` and the interactive `SpendingBreakdownCard`. The shared widget accepts optional selected-category IDs and a tap callback; Transactions binds this to its multi-select filter, while Dashboard uses a local single-category selection to update only the card total. In the Transactions filter panel, search appears first, financial-period controls sit immediately above the chart, and category selection is handled through the chart legend rather than a duplicate category chip list.
+- `TransactionHistoryCalculator` applies the type, origin, text, multiple-category and sort filters to the active period, and the view calculates it once per update. The category chart ignores the category selection so other categories stay available. It reuses `DashboardCalculator.categoryTotals` and the interactive `SpendingBreakdownCard`: Transactions binds the card's tap callback to its multi-select filter, while Dashboard uses a local single selection that only updates the card total.
 - Transactions store signed amounts; direction is inferred from the sign in budget calculations.
 - Categories use a custom category ID with a legacy enum fallback.
 
