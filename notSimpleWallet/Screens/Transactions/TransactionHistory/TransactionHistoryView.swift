@@ -1,8 +1,5 @@
 import SwiftUI
 import SwiftData
-#if os(macOS)
-import AppKit
-#endif
 
 struct TransactionHistoryView: View {
     let wallet: Wallet
@@ -11,7 +8,7 @@ struct TransactionHistoryView: View {
     @Environment(AppRouter.self) private var router
     @FocusState private var isSearchFocused: Bool
     @State private var shouldFocusSearchWhenFiltersAppear = false
-    @State private var wideLayout = false
+    @State private var contentWidth: CGFloat = 0
     @Query(sort: \WalletTransaction.date, order: .reverse) private var allTransactions: [WalletTransaction]
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
 
@@ -49,11 +46,7 @@ struct TransactionHistoryView: View {
     }
 
     private var isWideLayout: Bool {
-        #if os(macOS)
-        true
-        #else
-        wideLayout
-        #endif
+        PlatformLayout.usesTwoPanes(width: contentWidth)
     }
 
     var body: some View {
@@ -61,14 +54,8 @@ struct TransactionHistoryView: View {
         let figures = makeFigures()
 
         return GeometryReader { geometry in
-            #if os(macOS)
-            let wide = true
-            #else
-            // Only use two panes when both can keep a comfortable reading width.
-            // Narrower Duo/window sizes use the list and a full-width detail sheet.
-            // Measure the available Transactions content column, not the full device width.
-            let wide = geometry.size.width >= 680
-            #endif
+            // Measure the Transactions content column, not the full device width.
+            let wide = PlatformLayout.usesTwoPanes(width: geometry.size.width)
 
             Group {
                 if wide {
@@ -78,14 +65,10 @@ struct TransactionHistoryView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(TransactionSurfaceColor.grouped)
-            .onAppear { wideLayout = wide }
+            .background(Color.surfaceGrouped)
+            .onAppear { contentWidth = geometry.size.width }
             .onChange(of: geometry.size) { _, size in
-                #if os(macOS)
-                wideLayout = true
-                #else
-                wideLayout = size.width >= 680
-                #endif
+                contentWidth = size.width
             }
         }
         .navigationTitle("Transactions")
@@ -288,7 +271,7 @@ struct TransactionHistoryView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(TransactionSurfaceColor.secondary)
+        .background(Color.surfaceSecondary)
     }
 
     @ViewBuilder
@@ -313,7 +296,7 @@ struct TransactionHistoryView: View {
             .listRowBackground(
                 selectedTransactionID == transaction.id
                     ? Color.accentColor.opacity(0.08)
-                    : TransactionSurfaceColor.secondary
+                    : Color.surfaceSecondary
             )
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(role: .destructive) {
@@ -431,7 +414,7 @@ struct TransactionHistoryView: View {
             .padding(compact ? 16 : 22)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(TransactionSurfaceColor.grouped)
+        .background(Color.surfaceGrouped)
     }
 
     private func handlePendingSearchRequest() {
@@ -514,7 +497,7 @@ struct TransactionHistoryView: View {
                 .padding(.vertical, 8)
                 .foregroundStyle(active ? Color.white : Color.primary)
                 .background(
-                    active ? Color.accentColor : TransactionSurfaceColor.tertiary,
+                    active ? Color.accentColor : Color.surfaceTertiary,
                     in: Capsule()
                 )
         }
@@ -571,38 +554,6 @@ struct TransactionHistoryView: View {
         } catch {
             errorMessage = error.localizedDescription
             showDeleteError = true
-        }
-    }
-
-    private enum TransactionSurfaceColor {
-        static var grouped: Color {
-            #if os(iOS)
-            Color(uiColor: .systemGroupedBackground)
-            #elseif os(macOS)
-            Color(nsColor: .windowBackgroundColor)
-            #else
-            Color.gray.opacity(0.08)
-            #endif
-        }
-
-        static var secondary: Color {
-            #if os(iOS)
-            Color(uiColor: .secondarySystemGroupedBackground)
-            #elseif os(macOS)
-            Color(nsColor: .controlBackgroundColor)
-            #else
-            Color.gray.opacity(0.04)
-            #endif
-        }
-
-        static var tertiary: Color {
-            #if os(iOS)
-            Color(uiColor: .tertiarySystemGroupedBackground)
-            #elseif os(macOS)
-            Color(nsColor: .underPageBackgroundColor)
-            #else
-            Color.gray.opacity(0.12)
-            #endif
         }
     }
 

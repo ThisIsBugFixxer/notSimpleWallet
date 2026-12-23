@@ -1,4 +1,7 @@
 import SwiftUI
+#if os(macOS)
+import AppKit
+#endif
 
 // All platform differences for view modifiers live in this one file.
 // Each modifier does the macOS or iOS thing and is a no-op on the other
@@ -77,6 +80,56 @@ extension View {
         listStyle(.insetGrouped)
 #else
         self
+#endif
+    }
+}
+
+// MARK: - Layout
+
+enum PlatformLayout {
+
+    /// Whether a content column has room for a list and a detail pane side by
+    /// side. macOS always uses two panes.
+    static func usesTwoPanes(width: CGFloat) -> Bool {
+#if os(macOS)
+        true
+#else
+        width >= 680
+#endif
+    }
+}
+
+// MARK: - Surface Colours
+
+extension Color {
+
+    static var surfaceGrouped: Color {
+#if os(iOS)
+        Color(uiColor: .systemGroupedBackground)
+#elseif os(macOS)
+        Color(nsColor: .windowBackgroundColor)
+#else
+        Color.gray.opacity(0.08)
+#endif
+    }
+
+    static var surfaceSecondary: Color {
+#if os(iOS)
+        Color(uiColor: .secondarySystemGroupedBackground)
+#elseif os(macOS)
+        Color(nsColor: .controlBackgroundColor)
+#else
+        Color.gray.opacity(0.04)
+#endif
+    }
+
+    static var surfaceTertiary: Color {
+#if os(iOS)
+        Color(uiColor: .tertiarySystemGroupedBackground)
+#elseif os(macOS)
+        Color(nsColor: .underPageBackgroundColor)
+#else
+        Color.gray.opacity(0.12)
 #endif
     }
 }
