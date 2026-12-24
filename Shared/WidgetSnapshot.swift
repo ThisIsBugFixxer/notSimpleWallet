@@ -11,6 +11,11 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     /// The first moment after the wallet's current period.
     let periodEndExclusive: Date
 
+    /// Spending less income, never below zero.
+    var usedAmount: Decimal {
+        max(budgetAmount - remainingBudget, 0)
+    }
+
     /// Share of the budget used, kept within 0...1 for the progress bar.
     var usedFraction: Double {
         guard budgetAmount > 0 else { return 0 }

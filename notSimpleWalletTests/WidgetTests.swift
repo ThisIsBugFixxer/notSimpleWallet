@@ -25,6 +25,7 @@ final class WidgetTests: XCTestCase {
 
         XCTAssertEqual(snapshot.walletID, wallet.id)
         XCTAssertEqual(snapshot.remainingBudget, 750)
+        XCTAssertEqual(snapshot.usedAmount, 250)
         XCTAssertEqual(snapshot.usedFraction, 0.25, accuracy: 0.0001)
         XCTAssertEqual(
             snapshot.periodEndExclusive,

@@ -37,6 +37,8 @@ struct WalletWidgetView: View {
 
     let entry: WalletEntry
 
+    @Environment(\.widgetFamily) private var family
+
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
 
@@ -79,21 +81,47 @@ struct WalletWidgetView: View {
     private func figures(_ snapshot: WidgetSnapshot) -> some View {
         let isOver = snapshot.remainingBudget < 0
 
-        Text(MoneyFormatter.wholeAmount(
-            abs(snapshot.remainingBudget),
-            currencyCode: snapshot.currencyCode
-        ))
-        .font(.system(.title, design: .rounded, weight: .bold))
-        .lineLimit(1)
-        .minimumScaleFactor(0.5)
-        .privacySensitive()
+        HStack(alignment: .top) {
+            amount(
+                abs(snapshot.remainingBudget),
+                caption: isOver ? "over budget" : "left",
+                currencyCode: snapshot.currencyCode
+            )
 
-        Text(isOver ? "over budget" : "left")
-            .font(.caption)
-            .foregroundStyle(.secondary)
+            // Only the large widget also shows what has been used.
+            if family == .systemLarge {
+                Spacer()
+
+                amount(
+                    snapshot.usedAmount,
+                    caption: "used",
+                    currencyCode: snapshot.currencyCode,
+                    alignment: .trailing
+                )
+            }
+        }
 
         ProgressView(value: snapshot.usedFraction)
             .tint(isOver ? .red : .green)
+    }
+
+    private func amount(
+        _ value: Decimal,
+        caption: String,
+        currencyCode: String,
+        alignment: HorizontalAlignment = .leading
+    ) -> some View {
+        VStack(alignment: alignment, spacing: 4) {
+            Text(MoneyFormatter.wholeAmount(value, currencyCode: currencyCode))
+                .font(.system(.title, design: .rounded, weight: .bold))
+                .lineLimit(1)
+                .minimumScaleFactor(0.5)
+                .privacySensitive()
+
+            Text(caption)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 
     private func message(_ text: String) -> some View {
@@ -112,7 +140,7 @@ struct add_transaction: Widget {
         }
         .configurationDisplayName("Amount Left")
         .description("See what is left of your budget and add a transaction.")
-        .supportedFamilies([.systemSmall, .systemMedium])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
     }
 }
 
@@ -130,7 +158,13 @@ extension WidgetSnapshot {
     }
 }
 
-#Preview(as: .systemSmall) {
+#Preview("Large", as: .systemLarge) {
+    add_transaction()
+} timeline: {
+    WalletEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Small", as: .systemSmall) {
     add_transaction()
 } timeline: {
     WalletEntry(date: .now, snapshot: .sample)
