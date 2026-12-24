@@ -181,11 +181,11 @@ Category setup and migration are initiated by the root view through `CategoryMan
 
 ## 9. Calculators and formatting
 
-Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
+Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, category matching in `TransactionCategoryResolver`, and widget figures in `WidgetSnapshotCalculator`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
-- `TransactionCategoryColor` and the colour initialisers for category colours.
+- `TransactionCategory.displayColor`, or `Color.category(hex:)` where there is no model, for category colours.
 
 Do not hand-roll currency strings or category colour parsing in each view. Read typed amounts with `MoneyFormatter.amount(from:)` and prefill amount fields with `MoneyFormatter.editingText(for:)`, so both follow the user's decimal separator. Do not hardcode a locale in app code; tests pass one explicitly.
 
@@ -223,7 +223,7 @@ Widget tap <-- widgets <-- WalletProvider <-- WidgetSnapshotStore
 - `Shared/` is compiled into both the app and the extension. Keep its types `nonisolated`, because only the app target defaults to the main actor.
 - Both targets need the App Group `group.com.priyammehta.notSimpleWallet`.
 - When a period ends, widgets ask the user to open the app, because only the app generates recurring transactions.
-- Widgets reuse `DashboardCalculator`, so their figures follow the dashboard's rules. Add new figures to the snapshot and its calculator, not to a widget view.
+- `WidgetSnapshotCalculator` reuses `DashboardCalculator`, so their figures follow the dashboard's rules. Add new figures to the snapshot and its calculator, not to a widget view.
 - A new widget should use `WalletProvider` and `WalletWidgetContainer`, and be listed in `add_transactionBundle`.
 
 ## 11. Testing
