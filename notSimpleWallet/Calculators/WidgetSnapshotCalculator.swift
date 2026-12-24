@@ -39,6 +39,8 @@ enum WidgetSnapshotCalculator {
             currencyCode: wallet.currencyCode.rawValue,
             budgetAmount: figures.budgetAmount,
             remainingBudget: figures.remainingBudget,
+            usedAmount: max(figures.netSpending, 0),
+            usedFraction: min(max(figures.usageRatio, 0), 1),
             periodEndExclusive: range.upperBound,
             totalExpenses: figures.totalExpenses,
             categories: split(figures.categoryTotals),

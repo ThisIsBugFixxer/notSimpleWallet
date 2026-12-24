@@ -8,6 +8,12 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     let budgetAmount: Decimal
     let remainingBudget: Decimal
 
+    /// Spending less income, never below zero.
+    let usedAmount: Decimal
+
+    /// Share of the budget used, within 0...1 for the progress bar.
+    let usedFraction: Double
+
     /// The first moment after the wallet's current period.
     let periodEndExclusive: Date
 
@@ -33,18 +39,6 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
         let categoryName: String
         let amount: Decimal
         let date: Date
-    }
-
-    /// Spending less income, never below zero.
-    var usedAmount: Decimal {
-        max(budgetAmount - remainingBudget, 0)
-    }
-
-    /// Share of the budget used, kept within 0...1 for the progress bar.
-    var usedFraction: Double {
-        guard budgetAmount > 0 else { return 0 }
-        let used = (budgetAmount - remainingBudget) / budgetAmount
-        return min(max(NSDecimalNumber(decimal: used).doubleValue, 0), 1)
     }
 }
 

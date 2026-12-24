@@ -11,10 +11,6 @@ struct TransactionRowView: View {
 
         let isIncome = transaction.amount > 0
 
-        let absoluteAmount = isIncome
-            ? transaction.amount
-            : -transaction.amount
-
         let transactionTitle = transaction.note.isEmpty
             ? categoryName
             : transaction.note
@@ -67,7 +63,7 @@ struct TransactionRowView: View {
             Spacer()
 
             Text(
-                "\(isIncome ? "+" : "−")\(MoneyFormatter.wholeAmount(absoluteAmount, currencyCode: currencyCode))"
+                MoneyFormatter.signedWholeAmount(transaction.amount, currencyCode: currencyCode)
             )
             .font(.subheadline)
             .fontWeight(.semibold)

@@ -1,7 +1,7 @@
 import SwiftUI
 import WidgetKit
 
-struct WalletWidgetView: View {
+struct AmountLeftView: View {
 
     let entry: WalletEntry
 
@@ -65,11 +65,11 @@ struct WalletWidgetView: View {
     }
 }
 
-struct add_transaction: Widget {
+struct AmountLeftWidget: Widget {
 
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "add_transaction", provider: WalletProvider()) { entry in
-            WalletWidgetView(entry: entry)
+            AmountLeftView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("Amount Left")
@@ -79,19 +79,19 @@ struct add_transaction: Widget {
 }
 
 #Preview("Large", as: .systemLarge) {
-    add_transaction()
+    AmountLeftWidget()
 } timeline: {
     WalletEntry(date: .now, snapshot: .sample)
 }
 
 #Preview("Medium", as: .systemMedium) {
-    add_transaction()
+    AmountLeftWidget()
 } timeline: {
     WalletEntry(date: .now, snapshot: .sample)
 }
 
 #Preview("Small", as: .systemSmall) {
-    add_transaction()
+    AmountLeftWidget()
 } timeline: {
     WalletEntry(date: .now, snapshot: .sample)
     WalletEntry(date: .now, snapshot: nil)

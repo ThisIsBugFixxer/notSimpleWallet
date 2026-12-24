@@ -43,6 +43,12 @@ nonisolated enum MoneyFormatter {
         )
     }
 
+    /// Formats a signed whole amount as "+£1" or "−£1", for transaction rows.
+    static func signedWholeAmount(_ amount: Decimal, currencyCode: String) -> String {
+        let sign = amount > 0 ? "+" : "−"
+        return sign + wholeAmount(abs(amount), currencyCode: currencyCode)
+    }
+
     /// Formats a signed amount as "+£1.00" or "-£1.00".
     static func signedAmount(_ amount: Decimal, currencyCode: String) -> String {
         let isExpense = amount < 0

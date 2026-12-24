@@ -26,7 +26,7 @@ struct CategorySplitView: View {
                 innerRadius: .ratio(0.65),
                 angularInset: 2
             )
-            .foregroundStyle(Color(hex: category.colorHex))
+            .foregroundStyle(Color.category(hex: category.colorHex))
         }
         .chartLegend(.hidden)
         .overlay {
@@ -42,7 +42,7 @@ struct CategorySplitView: View {
             ForEach(snapshot.categories) { category in
                 HStack(spacing: 4) {
                     Circle()
-                        .fill(Color(hex: category.colorHex))
+                        .fill(Color.category(hex: category.colorHex))
                         .frame(width: 8, height: 8)
 
                     Text(category.name)

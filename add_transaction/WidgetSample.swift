@@ -9,6 +9,8 @@ extension WidgetSnapshot {
             currencyCode: "GBP",
             budgetAmount: 1000,
             remainingBudget: 420,
+            usedAmount: 580,
+            usedFraction: 0.58,
             periodEndExclusive: .distantFuture,
             totalExpenses: 580,
             categories: [

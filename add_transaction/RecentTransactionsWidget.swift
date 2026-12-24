@@ -46,7 +46,7 @@ struct RecentTransactionsView: View {
 
             Spacer()
 
-            Text((isIncome ? "+" : "−") + MoneyFormatter.wholeAmount(abs(transaction.amount), currencyCode: currencyCode))
+            Text(MoneyFormatter.signedWholeAmount(transaction.amount, currencyCode: currencyCode))
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(isIncome ? Color.green : Color.primary)
                 .monospacedDigit()

@@ -76,6 +76,7 @@ final class WidgetTests: XCTestCase {
         ))
 
         XCTAssertEqual(snapshot.remainingBudget, -50)
+        XCTAssertEqual(snapshot.usedAmount, 150)
         XCTAssertEqual(snapshot.usedFraction, 1)
     }
 
