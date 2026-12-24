@@ -11,6 +11,8 @@ import SwiftUI
 @main
 struct add_transactionBundle: WidgetBundle {
     var body: some Widget {
-        add_transaction()
+        AmountLeftWidget()
+        CategorySplitWidget()
+        RecentTransactionsWidget()
     }
 }

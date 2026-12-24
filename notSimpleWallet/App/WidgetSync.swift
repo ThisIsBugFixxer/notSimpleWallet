@@ -2,20 +2,25 @@ import SwiftUI
 import SwiftData
 import WidgetKit
 
-/// Keeps the widget up to date. It watches the data itself, so every change
+/// Keeps the widgets up to date. It watches the data itself, so every change
 /// is covered without the managers knowing about the widget.
 struct WidgetSync: ViewModifier {
 
     let wallets: [Wallet]
 
-    @Query private var transactions: [WalletTransaction]
+    @Query(sort: \WalletTransaction.date, order: .reverse)
+    private var transactions: [WalletTransaction]
+
+    @Query(sort: \TransactionCategory.name)
+    private var categories: [TransactionCategory]
 
     @Environment(\.scenePhase) private var scenePhase
 
     private var snapshot: WidgetSnapshot? {
         WidgetSnapshotCalculator.snapshot(
             wallets: wallets,
-            transactions: transactions
+            transactions: transactions,
+            categories: categories
         )
     }
 
@@ -34,6 +39,6 @@ struct WidgetSync: ViewModifier {
 
     private func publish(_ snapshot: WidgetSnapshot?) {
         WidgetSnapshotStore.save(snapshot)
-        WidgetCenter.shared.reloadTimelines(ofKind: WidgetSnapshotStore.widgetKind)
+        WidgetCenter.shared.reloadAllTimelines()
     }
 }

@@ -8,26 +8,43 @@ nonisolated struct WidgetSnapshot: Codable, Equatable, Sendable {
     let budgetAmount: Decimal
     let remainingBudget: Decimal
 
+    /// Spending less income, never below zero.
+    let usedAmount: Decimal
+
+    /// Share of the budget used, within 0...1 for the progress bar.
+    let usedFraction: Double
+
     /// The first moment after the wallet's current period.
     let periodEndExclusive: Date
 
-    /// Spending less income, never below zero.
-    var usedAmount: Decimal {
-        max(budgetAmount - remainingBudget, 0)
+    /// All expenses in the period, before income.
+    let totalExpenses: Decimal
+
+    /// Largest first. The smallest are combined when there are too many to list.
+    let categories: [Category]
+
+    /// Newest first.
+    let recentTransactions: [Transaction]
+
+    struct Category: Codable, Equatable, Sendable, Identifiable {
+        let id: UUID
+        let name: String
+        let colorHex: String
+        let amount: Decimal
     }
 
-    /// Share of the budget used, kept within 0...1 for the progress bar.
-    var usedFraction: Double {
-        guard budgetAmount > 0 else { return 0 }
-        let used = (budgetAmount - remainingBudget) / budgetAmount
-        return min(max(NSDecimalNumber(decimal: used).doubleValue, 0), 1)
+    struct Transaction: Codable, Equatable, Sendable, Identifiable {
+        let id: UUID
+        let title: String
+        let categoryName: String
+        let amount: Decimal
+        let date: Date
     }
 }
 
 /// Storage shared by the app and the widget through their App Group.
 nonisolated enum WidgetSnapshotStore {
     static let appGroupID = "group.com.priyammehta.notSimpleWallet"
-    static let widgetKind = "add_transaction"
 
     private static let key = "widgetSnapshot"
 

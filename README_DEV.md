@@ -36,6 +36,8 @@ The project is organised around a simple separation of responsibilities:
 - **Persistence services** perform operations that need a `ModelContext`, including budget refresh and recurring transaction generation.
 - **AppDependencies** constructs and owns the shared persistence and manager graph.
 
+`Shared/` holds code used by both the app and the widget extension (see section 10).
+
 Keep each layer focused. Avoid moving database operations into views or presentation logic into calculators.
 
 ## 3. App startup and dependency injection
@@ -179,11 +181,11 @@ Category setup and migration are initiated by the root view through `CategoryMan
 
 ## 9. Calculators and formatting
 
-Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
+Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, category matching in `TransactionCategoryResolver`, and widget figures in `WidgetSnapshotCalculator`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
-- `TransactionCategoryColor` and the colour initialisers for category colours.
+- `TransactionCategory.displayColor`, or `Color.category(hex:)` where there is no model, for category colours.
 
 Do not hand-roll currency strings or category colour parsing in each view. Read typed amounts with `MoneyFormatter.amount(from:)` and prefill amount fields with `MoneyFormatter.editingText(for:)`, so both follow the user's decimal separator. Do not hardcode a locale in app code; tests pass one explicitly.
 
@@ -195,9 +197,34 @@ Before adding a new component, check whether an existing widget already serves t
 
 Keep platform differences at the presentation boundary. Shared widgets should not need to know whether they are being displayed in an iPhone compact layout, an iPad split view or a macOS window unless that difference is part of the widget's explicit API.
 
-### Home screen and desktop widget
+### Home screen and desktop widgets
 
-The widget lives in `add_transaction/`; code it shares with the app lives in `Shared/`. The widget never opens the database. `WidgetSync` (in `App/`) builds a `WidgetSnapshot` for the default wallet whenever its figures change, stores it in the App Group and reloads the widget. Tapping the widget opens `AddTransactionLink`, which `AppRouter` turns into a request that each root layout presents in its own way.
+The extension target is `add_transactionExtension`, in `add_transaction/`.
+
+| Widget | Sizes | Shows |
+| --- | --- | --- |
+| Amount Left | Small, medium, large | Amount left and a progress bar; medium and large add the amount used |
+| Spending by Category | Large | Donut and legend; beyond six categories the smallest are combined |
+| Recent Transactions | Large | The five latest transactions of the current period |
+
+All three show the default wallet (or the first one), and tapping anywhere opens Add Transaction for it.
+
+```text
+Managers --write--> SwiftData --@Query--> WidgetSync --> WidgetSnapshotCalculator
+                                              |
+                                              v  App Group
+Widget tap <-- widgets <-- WalletProvider <-- WidgetSnapshotStore
+    |
+    +--> AddTransactionLink --> AppRouter --> root layout
+```
+
+- Widgets never open the database. They only read the stored `WidgetSnapshot`.
+- `WidgetSync` (in `App/`) rebuilds the snapshot when its data changes or the app becomes active, then reloads all widgets. Managers know nothing about widgets.
+- `Shared/` is compiled into both the app and the extension. Keep its types `nonisolated`, because only the app target defaults to the main actor.
+- Both targets need the App Group `group.com.priyammehta.notSimpleWallet`.
+- When a period ends, widgets ask the user to open the app, because only the app generates recurring transactions.
+- `WidgetSnapshotCalculator` reuses `DashboardCalculator`, so their figures follow the dashboard's rules. Add new figures to the snapshot and its calculator, not to a widget view.
+- A new widget should use `WalletProvider` and `WalletWidgetContainer`, and be listed in `add_transactionBundle`.
 
 ## 11. Testing
 
@@ -213,6 +240,7 @@ The existing suite includes coverage for:
 - Transaction form validation
 - Money formatting
 - Recurring transaction creation flows
+- Widget snapshot figures and the Add Transaction link
 
 When adding or changing a rule:
 1. Put the calculation or validation in a testable calculator/helper where practical.

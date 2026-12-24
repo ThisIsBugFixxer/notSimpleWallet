@@ -33,6 +33,35 @@ final class WidgetTests: XCTestCase {
         )
     }
 
+    func testSnapshotCombinesSmallCategoriesAndLimitsRecent() throws {
+        let wallet = TestSupport.wallet()
+        let categories = (1...8).map { TestSupport.category("Category \($0)") }
+        let transactions = categories.enumerated().map { index, category in
+            TestSupport.transaction(
+                Decimal(-10 * (index + 1)),
+                on: TestSupport.noon(2026, 12, index + 1),
+                wallet: wallet,
+                categoryID: category.id
+            )
+        }
+
+        let snapshot = try XCTUnwrap(WidgetSnapshotCalculator.snapshot(
+            wallets: [wallet],
+            transactions: transactions,
+            categories: categories,
+            now: now,
+            calendar: TestSupport.utc
+        ))
+
+        XCTAssertEqual(snapshot.categories.count, 6)
+        XCTAssertEqual(snapshot.categories.first?.name, "Category 8")
+        XCTAssertEqual(snapshot.categories.last?.name, "3 more")
+        XCTAssertEqual(snapshot.categories.last?.amount, 60)
+        XCTAssertEqual(snapshot.totalExpenses, 360)
+        XCTAssertEqual(snapshot.recentTransactions.count, 5)
+        XCTAssertEqual(snapshot.recentTransactions.first?.title, "Category 8")
+    }
+
     func testNoWalletsGivesNoSnapshot() {
         XCTAssertNil(WidgetSnapshotCalculator.snapshot(wallets: [], transactions: []))
     }
@@ -47,6 +76,7 @@ final class WidgetTests: XCTestCase {
         ))
 
         XCTAssertEqual(snapshot.remainingBudget, -50)
+        XCTAssertEqual(snapshot.usedAmount, 150)
         XCTAssertEqual(snapshot.usedFraction, 1)
     }
 
