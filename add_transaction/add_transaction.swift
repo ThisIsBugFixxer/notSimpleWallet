@@ -1,86 +1,138 @@
-//
-//  add_transaction.swift
-//  add_transaction
-//
-//  Created by Priyam Mehta on 24/12/2026.
-//
-
-import WidgetKit
 import SwiftUI
+import WidgetKit
 
-struct Provider: AppIntentTimelineProvider {
-    func placeholder(in context: Context) -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: ConfigurationAppIntent())
+struct WalletEntry: TimelineEntry {
+    let date: Date
+    let snapshot: WidgetSnapshot?
+}
+
+struct WalletProvider: TimelineProvider {
+
+    func placeholder(in context: Context) -> WalletEntry {
+        WalletEntry(date: .now, snapshot: .sample)
     }
 
-    func snapshot(for configuration: ConfigurationAppIntent, in context: Context) async -> SimpleEntry {
-        SimpleEntry(date: Date(), configuration: configuration)
+    func getSnapshot(in context: Context, completion: @escaping (WalletEntry) -> Void) {
+        let stored = WidgetSnapshotStore.load()
+        let snapshot = context.isPreview ? stored ?? .sample : stored
+        completion(WalletEntry(date: .now, snapshot: snapshot))
     }
-    
-    func timeline(for configuration: ConfigurationAppIntent, in context: Context) async -> Timeline<SimpleEntry> {
-        var entries: [SimpleEntry] = []
 
-        // Generate a timeline consisting of five entries an hour apart, starting from the current date.
-        let currentDate = Date()
-        for hourOffset in 0 ..< 5 {
-            let entryDate = Calendar.current.date(byAdding: .hour, value: hourOffset, to: currentDate)!
-            let entry = SimpleEntry(date: entryDate, configuration: configuration)
-            entries.append(entry)
+    func getTimeline(in context: Context, completion: @escaping (Timeline<WalletEntry>) -> Void) {
+        let now = Date()
+        let snapshot = WidgetSnapshotStore.load()
+        var entries = [WalletEntry(date: now, snapshot: snapshot)]
+
+        // Redraw when the period ends, so old figures are not shown as current.
+        if let snapshot, snapshot.periodEndExclusive > now {
+            entries.append(WalletEntry(date: snapshot.periodEndExclusive, snapshot: snapshot))
         }
 
-        return Timeline(entries: entries, policy: .atEnd)
+        // The app reloads the timeline whenever the figures change.
+        completion(Timeline(entries: entries, policy: .never))
     }
-
-//    func relevances() async -> WidgetRelevances<ConfigurationAppIntent> {
-//        // Generate a list containing the contexts this widget is relevant in.
-//    }
 }
 
-struct SimpleEntry: TimelineEntry {
-    let date: Date
-    let configuration: ConfigurationAppIntent
-}
+struct WalletWidgetView: View {
 
-struct add_transactionEntryView : View {
-    var entry: Provider.Entry
+    let entry: WalletEntry
 
     var body: some View {
-        Text("Time:")
-        Text(entry.date, style: .time)
+        VStack(alignment: .leading, spacing: 4) {
 
-        Text("Favorite Emoji:")
-        Text(entry.configuration.favoriteEmoji)
+            HStack(alignment: .top) {
+                Text(entry.snapshot?.walletName ?? "Wallet")
+                    .font(.headline)
+                    .lineLimit(1)
+
+                Spacer()
+
+                Image(systemName: "plus.circle.fill")
+                    .font(.title)
+                    .foregroundStyle(.blue)
+                    .accessibilityLabel("Add Transaction")
+            }
+
+            Spacer(minLength: 0)
+
+            content
+        }
+        .widgetURL(AddTransactionLink.url(walletID: entry.snapshot?.walletID))
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if let snapshot = entry.snapshot {
+            if entry.date >= snapshot.periodEndExclusive {
+                message("New period. Open the app to refresh.")
+            } else if snapshot.budgetAmount <= 0 {
+                message("No budget set")
+            } else {
+                figures(snapshot)
+            }
+        } else {
+            message("Open the app to set up a wallet.")
+        }
+    }
+
+    @ViewBuilder
+    private func figures(_ snapshot: WidgetSnapshot) -> some View {
+        let isOver = snapshot.remainingBudget < 0
+
+        Text(MoneyFormatter.wholeAmount(
+            abs(snapshot.remainingBudget),
+            currencyCode: snapshot.currencyCode
+        ))
+        .font(.system(.title, design: .rounded, weight: .bold))
+        .lineLimit(1)
+        .minimumScaleFactor(0.5)
+        .privacySensitive()
+
+        Text(isOver ? "over budget" : "left")
+            .font(.caption)
+            .foregroundStyle(.secondary)
+
+        ProgressView(value: snapshot.usedFraction)
+            .tint(isOver ? .red : .green)
+    }
+
+    private func message(_ text: String) -> some View {
+        Text(text)
+            .font(.subheadline)
+            .foregroundStyle(.secondary)
     }
 }
 
 struct add_transaction: Widget {
-    let kind: String = "add_transaction"
 
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: kind, intent: ConfigurationAppIntent.self, provider: Provider()) { entry in
-            add_transactionEntryView(entry: entry)
+        StaticConfiguration(kind: WidgetSnapshotStore.widgetKind, provider: WalletProvider()) { entry in
+            WalletWidgetView(entry: entry)
                 .containerBackground(.fill.tertiary, for: .widget)
         }
+        .configurationDisplayName("Amount Left")
+        .description("See what is left of your budget and add a transaction.")
+        .supportedFamilies([.systemSmall, .systemMedium])
     }
 }
 
-extension ConfigurationAppIntent {
-    fileprivate static var smiley: ConfigurationAppIntent {
-        let intent = ConfigurationAppIntent()
-        intent.favoriteEmoji = "😀"
-        return intent
-    }
-    
-    fileprivate static var starEyes: ConfigurationAppIntent {
-        let intent = ConfigurationAppIntent()
-        intent.favoriteEmoji = "🤩"
-        return intent
+extension WidgetSnapshot {
+    /// Example figures for the widget gallery.
+    static var sample: WidgetSnapshot {
+        WidgetSnapshot(
+            walletID: UUID(),
+            walletName: "Everyday",
+            currencyCode: "GBP",
+            budgetAmount: 1000,
+            remainingBudget: 420,
+            periodEndExclusive: .distantFuture
+        )
     }
 }
 
 #Preview(as: .systemSmall) {
     add_transaction()
 } timeline: {
-    SimpleEntry(date: .now, configuration: .smiley)
-    SimpleEntry(date: .now, configuration: .starEyes)
+    WalletEntry(date: .now, snapshot: .sample)
+    WalletEntry(date: .now, snapshot: nil)
 }

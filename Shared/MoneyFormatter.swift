@@ -1,6 +1,6 @@
 import Foundation
 
-enum MoneyFormatter {
+nonisolated enum MoneyFormatter {
 
     /// Reads an amount typed by the user, using their decimal separator.
     /// Returns nil for anything else, rather than reading only the start of it.

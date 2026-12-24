@@ -21,6 +21,7 @@
   ],
   "files": [
     { "kind": "folder", "path": "notSimpleWallet", "target-membership": [ "notSimpleWallet" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "notSimpleWallet", "add_transactionExtension" ] },
     { "kind": "folder", "path": "notSimpleWalletTests", "target-membership": [ "notSimpleWalletTests" ] },
     {
       "kind": "folder",
@@ -33,6 +34,7 @@
           "target": "add_transactionExtension",
           "exclusions": [
             "Info.plist",
+            "add_transaction.entitlements",
           ],
         },
       ],
@@ -82,6 +84,7 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "NO",
+        "CODE_SIGN_ENTITLEMENTS": "notSimpleWallet/notSimpleWallet.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "JDN3NH8W9T",
@@ -166,6 +169,7 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
         "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
+        "CODE_SIGN_ENTITLEMENTS": "add_transaction/add_transaction.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "JDN3NH8W9T",
@@ -173,9 +177,9 @@
         "ENABLE_HARDENED_RUNTIME": "YES",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_FILE": "add_transaction/Info.plist",
-        "INFOPLIST_KEY_CFBundleDisplayName": "add_transaction",
+        "INFOPLIST_KEY_CFBundleDisplayName": "!SimpleWallet",
         "INFOPLIST_KEY_NSHumanReadableCopyright": "",
-        "IPHONEOS_DEPLOYMENT_TARGET": "27.2",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.1",
         "LD_RUNPATH_SEARCH_PATHS": [
           "$(inherited)",
           "@executable_path/Frameworks",
@@ -186,10 +190,11 @@
           "@executable_path/../Frameworks",
           "@executable_path/../../../../Frameworks",
         ],
-        "MACOSX_DEPLOYMENT_TARGET": "27.2",
-        "MARKETING_VERSION": "1.0",
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "MARKETING_VERSION": "1.1",
         "PRODUCT_BUNDLE_IDENTIFIER": "com.priyammehta.notSimpleWallet.add-transaction",
         "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
         "SDKROOT": "auto",
         "SKIP_INSTALL": "YES",
         "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
@@ -199,7 +204,7 @@
         "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
         "SWIFT_VERSION": "5.0",
         "TARGETED_DEVICE_FAMILY": "1,2,7",
-        "XROS_DEPLOYMENT_TARGET": "27.2",
+        "XROS_DEPLOYMENT_TARGET": "27.0",
       },
     },
   ],

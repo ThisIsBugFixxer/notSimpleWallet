@@ -77,6 +77,18 @@ struct AppRootView: View {
             Text(refreshErrorMessage)
         }
 
+        // MARK: - Widget
+
+        .modifier(WidgetSync(wallets: wallets))
+        .onOpenURL { url in
+            router.open(url, wallets: wallets)
+        }
+        // Reuse the open window rather than making a new one.
+        .handlesExternalEvents(
+            preferring: [AddTransactionLink.host],
+            allowing: ["*"]
+        )
+
         // Navigation state for every screen below.
         .environment(router)
     }

@@ -33,6 +33,11 @@ struct MacRootLayout: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .onChange(of: router.addTransactionRequested, initial: true) { _, requested in
+            guard requested else { return }
+            router.addTransactionRequested = false
+            router.showAddTransaction = true
+        }
     }
 
     // MARK: Toolbar

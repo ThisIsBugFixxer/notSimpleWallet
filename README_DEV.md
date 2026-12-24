@@ -195,6 +195,10 @@ Before adding a new component, check whether an existing widget already serves t
 
 Keep platform differences at the presentation boundary. Shared widgets should not need to know whether they are being displayed in an iPhone compact layout, an iPad split view or a macOS window unless that difference is part of the widget's explicit API.
 
+### Home screen and desktop widget
+
+The widget lives in `add_transaction/`; code it shares with the app lives in `Shared/`. The widget never opens the database. `WidgetSync` (in `App/`) builds a `WidgetSnapshot` for the default wallet whenever its figures change, stores it in the App Group and reloads the widget. Tapping the widget opens `AddTransactionLink`, which `AppRouter` turns into a request that each root layout presents in its own way.
+
 ## 11. Testing
 
 Tests live in `notSimpleWalletTests/`.

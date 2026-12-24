@@ -29,6 +29,10 @@ notSimpleWallet brings wallets, transactions, recurring payments, categories and
 - Explore spending by category with a visual breakdown.
 - Review recent transactions from the dashboard.
 
+### Widget
+- See what is left of your default wallet's budget, with a progress bar.
+- Tap anywhere on the widget to add a transaction.
+
 ### Financial periods that match your wallet
 A wallet's financial month does not have to start on the first day of the calendar month. Set a period start day and the app calculates the matching period for budget tracking and summaries.
 
