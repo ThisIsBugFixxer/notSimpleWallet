@@ -21,14 +21,37 @@
   ],
   "files": [
     { "kind": "folder", "path": "notSimpleWallet", "target-membership": [ "notSimpleWallet" ] },
+    { "kind": "folder", "path": "Shared", "target-membership": [ "notSimpleWallet", "add_transactionExtension" ] },
     { "kind": "folder", "path": "notSimpleWalletTests", "target-membership": [ "notSimpleWalletTests" ] },
-    { "kind": "group", "name": "Frameworks" },
     {
+      "kind": "folder",
+      "path": "add_transaction",
+      "target-membership": [
+        "add_transactionExtension",
+      ],
+      "membership-exceptions": [
+        {
+          "target": "add_transactionExtension",
+          "exclusions": [
+            "Info.plist",
+            "add_transaction.entitlements",
+          ],
+        },
+      ],
+    }, {
+      "kind": "group",
+      "name": "Frameworks",
+      "children": [
+        { "path": "/System/Library/Frameworks/WidgetKit.framework", "target-membership": [ "add_transactionExtension/frameworks" ] },
+        { "path": "/System/Library/Frameworks/SwiftUI.framework", "target-membership": [ "add_transactionExtension/frameworks" ] },
+      ],
+    }, {
       "kind": "group",
       "name": "Products",
       "children": [
         { "path": "<PRODUCTS>/notSimpleWallet.app", "id": "000000000000000000000120", "type": "wrapper.application", "index": false },
         { "path": "<PRODUCTS>/notSimpleWalletTests.xctest", "id": "5F54C41130C212AA00EECE7E", "type": "wrapper.cfbundle", "index": false },
+        { "path": "<PRODUCTS>/add_transactionExtension.appex", "id": "5F86B80130DD34DC0028866C", "type": "wrapper.app-extension", "index": false, "target-membership": [ { "build-phase": "notSimpleWallet/copy/Embed Foundation Extensions", "header-preservation": "remove-on-copy" } ] },
       ],
     },
   ],
@@ -38,10 +61,18 @@
       "id": "000000000000000100000000",
       "product": "Products/notSimpleWallet.app",
       "product-type": "application",
+      "dependencies": [
+        "add_transactionExtension",
+      ],
       "build-phases": [
         "compile-sources",
         "frameworks",
         "resources",
+        {
+          "kind": "copy",
+          "name": "Embed Foundation Extensions",
+          "bundle-base-path": "plugins-directory",
+        },
       ],
       "package-product-members": [
         {
@@ -53,6 +84,7 @@
       "build-settings": {
         "ASSETCATALOG_COMPILER_APPICON_NAME": "AppIcon",
         "ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS": "NO",
+        "CODE_SIGN_ENTITLEMENTS": "notSimpleWallet/notSimpleWallet.entitlements",
         "CODE_SIGN_STYLE": "Automatic",
         "CURRENT_PROJECT_VERSION": "1",
         "DEVELOPMENT_TEAM": "JDN3NH8W9T",
@@ -123,6 +155,56 @@
         "TARGETED_DEVICE_FAMILY": "1,2,7",
         "TEST_HOST": "$(BUILT_PRODUCTS_DIR)/notSimpleWallet.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/notSimpleWallet",
         "XROS_DEPLOYMENT_TARGET": "27.2",
+      },
+    }, {
+      "name": "add_transactionExtension",
+      "id": "5F86B80030DD34DC0028866C",
+      "product": "Products/add_transactionExtension.appex",
+      "product-type": "app-extension",
+      "build-phases": [
+        "compile-sources",
+        "frameworks",
+        "resources",
+      ],
+      "build-settings": {
+        "ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME": "AccentColor",
+        "ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME": "WidgetBackground",
+        "CODE_SIGN_ENTITLEMENTS": "add_transaction/add_transaction.entitlements",
+        "CODE_SIGN_STYLE": "Automatic",
+        "CURRENT_PROJECT_VERSION": "1",
+        "DEVELOPMENT_TEAM": "JDN3NH8W9T",
+        "ENABLE_APP_SANDBOX": "YES",
+        "ENABLE_HARDENED_RUNTIME": "YES",
+        "GENERATE_INFOPLIST_FILE": "YES",
+        "INFOPLIST_FILE": "add_transaction/Info.plist",
+        "INFOPLIST_KEY_CFBundleDisplayName": "!SimpleWallet",
+        "INFOPLIST_KEY_NSHumanReadableCopyright": "",
+        "IPHONEOS_DEPLOYMENT_TARGET": "27.1",
+        "LD_RUNPATH_SEARCH_PATHS": [
+          "$(inherited)",
+          "@executable_path/Frameworks",
+          "@executable_path/../../Frameworks",
+        ],
+        "LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]": [
+          "$(inherited)",
+          "@executable_path/../Frameworks",
+          "@executable_path/../../../../Frameworks",
+        ],
+        "MACOSX_DEPLOYMENT_TARGET": "27.0",
+        "MARKETING_VERSION": "1.1",
+        "PRODUCT_BUNDLE_IDENTIFIER": "com.priyammehta.notSimpleWallet.add-transaction",
+        "PRODUCT_NAME": "$(TARGET_NAME)",
+        "REGISTER_APP_GROUPS": "YES",
+        "SDKROOT": "auto",
+        "SKIP_INSTALL": "YES",
+        "STRING_CATALOG_GENERATE_SYMBOLS": "YES",
+        "SUPPORTED_PLATFORMS": "iphoneos iphonesimulator macosx xros xrsimulator",
+        "SWIFT_APPROACHABLE_CONCURRENCY": "YES",
+        "SWIFT_EMIT_LOC_STRINGS": "YES",
+        "SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY": "YES",
+        "SWIFT_VERSION": "5.0",
+        "TARGETED_DEVICE_FAMILY": "1,2,7",
+        "XROS_DEPLOYMENT_TARGET": "27.0",
       },
     },
   ],
