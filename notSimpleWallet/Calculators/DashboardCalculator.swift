@@ -37,7 +37,8 @@ enum DashboardCalculator {
 
         let period = BudgetPeriodCalculator.currentPeriod(
             containing: now,
-            startDay: wallet.periodStartDay
+            startDay: wallet.periodStartDay,
+            calendar: calendar
         )
 
         let periodTransactions = transactionsInPeriod(
@@ -107,23 +108,12 @@ enum DashboardCalculator {
         calendar: Calendar = .current
     ) -> [WalletTransaction] {
 
-        guard let period else { return [] }
-
-        let startDate = calendar.startOfDay(for: period.startDate)
-
-        guard let endDateExclusive = calendar.date(
-            byAdding: .day,
-            value: 1,
-            to: calendar.startOfDay(for: period.endDate)
-        ) else {
-            return []
-        }
+        guard let range = period?.dateRange(calendar: calendar) else { return [] }
 
         return transactions
             .filter { transaction in
                 transaction.walletID == walletID &&
-                transaction.date >= startDate &&
-                transaction.date < endDateExclusive
+                range.contains(transaction.date)
             }
             .sorted { $0.date > $1.date }
     }

@@ -4,7 +4,28 @@ This document describes the current architecture and the conventions contributor
 
 For the app's user-facing overview and feature list, see [README.md](README.md).
 
-## 1. Architecture at a glance
+## 1. Core values
+
+notSimpleWallet is built to feel like a built-in Apple app. These rules guide every change:
+
+1. **Each layer has one job.** Screens show, calculators compute, managers write.
+2. **Money must be right.** Store it as `Decimal`, respect each wallet's period start day and test the rules.
+3. **Native on each platform.** Platform code lives in platform folders (small `#if` helpers in `PlatformModifiers.swift`), and shared UI is written once.
+4. **Wire dependencies in one place,** so tests can build the whole stack in memory.
+5. **Deleting data must never crash the UI.** Rows that can outlive a record use a snapshot, such as `TransactionSnapshot`.
+6. **Follow the user's locale** for dates and amounts.
+
+## 2. Architecture at a glance
+
+The app is SwiftUI + SwiftData, for iOS and macOS.
+
+```text
+Screens --@Query (read)--------------------------> SwiftData
+Screens --actions--> Managers --write------------> SwiftData
+                     Managers --invalidate-------> CacheManager
+Screens --values---> Calculators --figures-------> Screens
+Dashboard/Budgets --> CacheManager --> BudgetCalculator --> SwiftData
+```
 
 The project is organised around a simple separation of responsibilities:
 
@@ -17,7 +38,7 @@ The project is organised around a simple separation of responsibilities:
 
 Keep each layer focused. Avoid moving database operations into views or presentation logic into calculators.
 
-## 2. App startup and dependency injection
+## 3. App startup and dependency injection
 
 Startup begins in `App/MyApp.swift`.
 
@@ -39,7 +60,7 @@ private var transactionManager: TransactionManager {
 
 Do not create a second `ModelContainer` or manager graph inside a screen. Tests can create `AppDependencies(inMemory: true)` to use an in-memory store.
 
-## 3. Navigation and platform layouts
+## 4. Navigation and platform layouts
 
 ### Shared navigation state
 
@@ -63,7 +84,7 @@ iOS compact and regular layouts are separated because the interaction model genu
 
 Put platform-specific screen implementations under the relevant `iOS/` or `macOS/` folder only when the UI or interaction actually differs. Prefer one shared file when only a small platform value or modifier changes. Keep small conditional view modifiers in `Widgets/PlatformModifiers.swift` rather than scattering `#if` helpers across the project.
 
-## 4. Data flow and persistence
+## 5. Data flow and persistence
 
 ### Views read; managers write
 
@@ -78,19 +99,22 @@ Managers receive the shared context from `AppDependencies`. Keep validation and 
 
 ### Budget cache invalidation
 
-The current write path is:
+A write that affects a budget works like this:
 
-1. A manager changes stored data.
-2. The manager invalidates the affected wallet through `CacheManager`.
-3. Invalidation removes matching in-memory cache entries and marks persisted `BudgetSummary` records dirty.
-4. The calling write operation saves the shared context.
-5. Dashboard and budget screens observe the summary state and request a refresh when it is dirty or stale.
+1. A manager validates and applies the change.
+2. It calls `CacheManager.invalidate(walletID:)`, which drops that wallet's in-memory entries and marks its persisted `BudgetSummary` records dirty.
+3. The manager saves the shared context.
+4. The Dashboard or Budgets screen asks `CacheManager` for a fresh summary.
 
-When a transaction changes wallet, invalidate both the previous wallet and the new wallet. When changing any data that affects a budget, make sure the relevant wallet summary is invalidated.
+While a summary is dirty, the Dashboard computes its figures live from transactions. The Budgets screen keeps showing the stored figures until the refresh replaces them.
 
-The cache is an optimisation, not the source of truth. A dirty or stale summary must not be treated as authoritative.
+Writes that don't change budget figures (category edits, choosing the default wallet) don't invalidate. When a transaction changes wallet, invalidate both wallets.
 
-## 5. Financial rules
+A refresh also writes: `BudgetCalculator` first runs recurring generation, then saves the summary. A summary is fresh only if it isn't dirty and was calculated today.
+
+The cache is an optimisation, not the source of truth.
+
+## 6. Financial rules
 
 ### Wallet financial periods
 
@@ -98,7 +122,7 @@ Do not assume that a financial month starts on day 1.
 
 Use `BudgetPeriodCalculator` and `FinancialPeriodRules` for period boundaries. A wallet's `periodStartDay` defines its monthly cycle. The effective day is adjusted for shorter calendar months.
 
-Use the shared calculator rather than writing date-boundary logic independently in a screen, manager or widget. Be careful with inclusive end dates: query code should convert the final day to an exclusive next-day boundary where appropriate.
+Use the shared calculator rather than writing date-boundary logic independently in a screen, manager or widget. Period end dates are inclusive: use `BudgetPeriod.dateRange(calendar:)` to get the exclusive next-day boundary for filtering and queries.
 
 ### Income and expenses
 
@@ -129,7 +153,7 @@ Important current behaviour:
 
 Preserve the duplicate protection and transaction/checkpoint consistency when changing recurring generation.
 
-## 6. Models and safe UI snapshots
+## 7. Models and safe UI snapshots
 
 SwiftData models live in `Models/`. Examples include `Wallet`, `WalletTransaction`, `RecurringTransaction`, `TransactionCategory` and `BudgetSummary`.
 
@@ -141,9 +165,11 @@ Use `TransactionSnapshot` when a view or row may outlive the underlying SwiftDat
 
 A snapshot is a plain value copy of the transaction fields needed by the UI. It prevents the UI from reading a deleted SwiftData backing object.
 
+History rows, recent-transaction rows and transaction details display snapshots. `RecentTransactionsCard` receives models and converts them when it renders. Recurring-rule rows use `RecurringTransactionSnapshot` in the same way and delete by ID.
+
 When adding a new screen that retains selected transaction state, prefer storing the transaction ID or a snapshot rather than keeping a model reference across a deletion boundary. Re-fetch the model through `TransactionManager` when an operation needs to update or delete it.
 
-## 7. Categories
+## 8. Categories
 
 Custom category records provide the category name, symbol and colour. Transactions retain a `categoryID` reference to a custom category. The legacy `SpendingCategory` enum remains on the transaction model for compatibility and fallback behaviour.
 
@@ -151,17 +177,17 @@ Use `TransactionCategoryResolver` to resolve a category from the custom ID and l
 
 Category setup and migration are initiated by the root view through `CategoryManager.seedDefaultsAndMigrate()`. Keep category creation, migration and deletion rules in `CategoryManager`, not in UI components.
 
-## 8. Calculators and formatting
+## 9. Calculators and formatting
 
-Calculators should work with plain values and contain no SwiftUI presentation code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
+Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, and category matching in `TransactionCategoryResolver`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
 - `TransactionCategoryColor` and the colour initialisers for category colours.
 
-Do not hand-roll currency strings or category colour parsing in each view.
+Do not hand-roll currency strings or category colour parsing in each view. Read typed amounts with `MoneyFormatter.amount(from:)` and prefill amount fields with `MoneyFormatter.editingText(for:)`, so both follow the user's decimal separator. Do not hardcode a locale in app code; tests pass one explicitly.
 
-## 9. UI and reusable widgets
+## 10. UI and reusable widgets
 
 Reusable components belong in `Widgets/`. Keep feature-specific composition in the relevant screen.
 
@@ -169,7 +195,7 @@ Before adding a new component, check whether an existing widget already serves t
 
 Keep platform differences at the presentation boundary. Shared widgets should not need to know whether they are being displayed in an iPhone compact layout, an iPad split view or a macOS window unless that difference is part of the widget's explicit API.
 
-## 10. Testing
+## 11. Testing
 
 Tests live in `notSimpleWalletTests/`.
 
@@ -178,6 +204,8 @@ The existing suite includes coverage for:
 - Budget screen calculations
 - Budget/recurring date calculations
 - Transaction category resolution
+- Transaction history filtering, sorting and grouping
+- Transaction period calculation
 - Transaction form validation
 - Money formatting
 - Recurring transaction creation flows
@@ -192,7 +220,7 @@ When adding or changing a rule:
 
 Do not rely only on visual testing for financial calculations.
 
-## 11. Suggested contribution workflow
+## 12. Suggested contribution workflow
 
 1. Check the existing implementation before creating a new abstraction.
 2. Identify whether the change belongs in a screen, widget, calculator, manager/repository or persistence service.
@@ -203,7 +231,7 @@ Do not rely only on visual testing for financial calculations.
 7. Check both compact and regular iOS layouts when shared UI is affected; also check macOS if the shared component is used there.
 8. Keep the pull request focused and describe user-visible changes, architectural changes and tests performed.
 
-## 12. Contribution notes
+## 13. Contribution notes
 
 - Prefer small, cohesive pull requests.
 - Preserve existing behaviour unless the change explicitly requires a behaviour change.
@@ -213,16 +241,16 @@ Do not rely only on visual testing for financial calculations.
 - Update this document when an architectural decision changes; update `README.md` when user-facing features change.
 - Do not document planned behaviour as implemented behaviour.
 
-## 13. Current implementation notes
+## 14. Current implementation notes
 
-These notes describe the code on the current `main` branch inspected when this document was written. They are intentionally specific:
+These notes describe the code on the `refactor/transaction-history-calculator` branch. They are intentionally specific:
 
 - The current recurring generator creates eligible current-period occurrences and does not backfill every missed period.
 - Recurring-rule editing is currently unsupported by `RecurringTransactionManager`; replacing a rule is the supported path.
-- `TransactionHistoryView` uses an adaptive single-column / split presentation. On iOS it only uses the two-pane layout in landscape when at least 840 points are available; narrower layouts keep the list full-width and present details as a sheet. The split reserves a flexible list column and a wider detail/filter column. Transaction rows wrap within the available list width, and detail fields stack vertically in narrow panes. The compact iOS root toolbar adds a Search action only while Transactions is selected; it opens that screen's filter panel and focuses the search field.
-- The wide layout stores the selected transaction ID rather than a SwiftData model reference. The detail panel observes the selected record with `@Query`, so edits and deletion are reflected without retaining detached backing data.
-- Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods. The filter supports All, Daily, Weekly, Monthly, Yearly and Custom scopes. All is unbounded; the spending breakdown uses the same selected date scope as the transaction list. All groups by the wallet's configured financial months, Daily is ungrouped, Weekly groups by day, Monthly groups by week ranges clipped to the wallet financial month, Yearly groups by month, and Custom has no date-group headers.
-- Type, origin, text, multiple-category and sort filters are applied to the active period. The category spending chart reuses `DashboardCalculator.categoryTotals` and the interactive `SpendingBreakdownCard`. The shared widget accepts optional selected-category IDs and a tap callback; Transactions binds this to its multi-select filter, while Dashboard uses a local single-category selection to update only the card total. In the Transactions filter panel, search appears first, financial-period controls sit immediately above the chart, and category selection is handled through the chart legend rather than a duplicate category chip list.
+- `TransactionHistoryView` uses an adaptive single-column / split presentation. On iOS it uses two panes when the Transactions content column is at least 680 points wide, in any orientation; narrower layouts keep the list full-width, open filters from a toolbar button and present details as a sheet. macOS always uses two panes. The width rule is `PlatformLayout.usesTwoPanes` in `Widgets/PlatformModifiers.swift`. Search is a field in `TransactionFilterPanel`.
+- Both layouts keep the selected transaction ID rather than a SwiftData model reference. `TransactionDetailContent` observes the record with `@Query` and handles edit and delete for both the sheet and the panel.
+- Transaction history periods are derived by `TransactionPeriodCalculator`. Monthly periods delegate to `BudgetPeriodCalculator`, keeping the wallet's configured start day consistent with dashboard financial periods. The filter supports All, Daily, Weekly, Monthly, Yearly and Custom scopes. All is unbounded; the spending breakdown uses the same selected date scope as the transaction list. All groups by the wallet's configured financial months, Daily is ungrouped, Weekly groups by day, Monthly groups by week ranges clipped to the wallet financial month, Yearly groups by month, and Custom has no date-group headers. Sorting by Largest removes the headers in every scope.
+- `TransactionHistoryCalculator` applies the type, origin, text, multiple-category and sort filters to the active period, and the view calculates it once per update. The category chart ignores the category selection so other categories stay available. It reuses `DashboardCalculator.categoryTotals` and the interactive `SpendingBreakdownCard`: Transactions binds the card's tap callback to its multi-select filter, while Dashboard uses a local single selection that only updates the card total.
 - Transactions store signed amounts; direction is inferred from the sign in budget calculations.
 - Categories use a custom category ID with a legacy enum fallback.
 

@@ -111,10 +111,7 @@ struct WalletSetupView: View {
 
         // Validate budget input
 
-        guard let amount = Decimal(
-            string: budgetAmount,
-            locale: Locale(identifier: "en_GB")
-        ), amount >= 0 else {
+        guard let amount = MoneyFormatter.amount(from: budgetAmount) else {
 
             errorMessage = "Enter a valid, non-negative budget amount."
             showError = true

@@ -108,32 +108,6 @@ final class TransactionManager {
         return try context.fetch(descriptor)
     }
 
-    // MARK: - Search
-
-    func searchTransactions(
-        for walletID: UUID,
-        searchText: String
-    ) throws -> [WalletTransaction] {
-        let transactions = try fetchTransactions(for: walletID)
-        let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !query.isEmpty else { return transactions }
-
-        let categories = try context.fetch(FetchDescriptor<TransactionCategory>())
-        let categoryNamesByID = Dictionary(
-            categories.map { ($0.id, $0.name) },
-            uniquingKeysWith: { first, _ in first }
-        )
-
-        return transactions.filter { transaction in
-            let categoryName = transaction.categoryID.flatMap {
-                categoryNamesByID[$0]
-            } ?? transaction.category.rawValue
-
-            return transaction.note.localizedCaseInsensitiveContains(query) ||
-                categoryName.localizedCaseInsensitiveContains(query)
-        }
-    }
-
     // MARK: - Update
 
     func updateTransaction(
@@ -189,6 +163,13 @@ final class TransactionManager {
         context.delete(storedTransaction)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()
+    }
+
+    func deleteTransaction(id: UUID) throws {
+        guard let transaction = try fetchTransaction(id: id) else {
+            throw TransactionManagerError.transactionNotFound
+        }
+        try deleteTransaction(transaction)
     }
 
     // MARK: - Validation

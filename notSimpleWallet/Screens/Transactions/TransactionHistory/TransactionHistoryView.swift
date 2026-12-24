@@ -1,17 +1,13 @@
 import SwiftUI
 import SwiftData
-#if os(macOS)
-import AppKit
-#endif
 
 struct TransactionHistoryView: View {
     let wallet: Wallet
 
     @Environment(AppDependencies.self) private var dependencies
-    @Environment(AppRouter.self) private var router
-    @FocusState private var isSearchFocused: Bool
-    @State private var shouldFocusSearchWhenFiltersAppear = false
-    @State private var wideLayout = false
+    /// Stored as a Bool so that resizing only recalculates the screen when
+    /// the layout actually switches.
+    @State private var isWideLayout = PlatformLayout.usesTwoPanes(width: 0)
     @Query(sort: \WalletTransaction.date, order: .reverse) private var allTransactions: [WalletTransaction]
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
 
@@ -29,154 +25,45 @@ struct TransactionHistoryView: View {
     @State private var showDeleteError = false
     @State private var errorMessage = ""
 
-    private enum TransactionTypeFilter: String, CaseIterable, Identifiable {
-        case all = "All", expenses = "Expenses", income = "Income"
-        var id: String { rawValue }
-    }
-
-    private enum TransactionOriginFilter: String, CaseIterable, Identifiable {
-        case any = "Any", manual = "Manual", recurring = "Recurring"
-        var id: String { rawValue }
-    }
-
-    private enum TransactionSort: String, CaseIterable, Identifiable {
-        case newest = "Newest", oldest = "Oldest", largest = "Largest"
-        var id: String { rawValue }
-    }
-
-    private var allWalletSnapshots: [TransactionSnapshot] {
-        allTransactions
-            .lazy
-            .filter { $0.walletID == wallet.id }
-            .map(TransactionSnapshot.init)
-            .sorted { $0.date > $1.date }
-    }
-
-    private var activePeriod: BudgetPeriod? {
-        TransactionPeriodCalculator.period(
-            mode: periodMode,
-            anchorDate: anchorDate,
-            customStart: customStart,
-            customEnd: customEnd,
-            walletStartDay: wallet.periodStartDay
+    private func makeFigures() -> TransactionHistoryFigures {
+        TransactionHistoryCalculator.figures(
+            wallet: wallet,
+            transactions: allTransactions,
+            categories: categories,
+            query: TransactionHistoryQuery(
+                periodMode: periodMode,
+                anchorDate: anchorDate,
+                customStart: customStart,
+                customEnd: customEnd,
+                type: transactionType,
+                origin: origin,
+                searchText: searchText,
+                categoryIDs: selectedCategoryIDs,
+                sort: sort
+            )
         )
-    }
-
-    private var periodSnapshots: [TransactionSnapshot] {
-        if periodMode == .all {
-            return allWalletSnapshots
-        }
-        guard let period = activePeriod else { return [] }
-        let calendar = Calendar.current
-        let start = calendar.startOfDay(for: period.startDate)
-        guard let endExclusive = calendar.date(
-            byAdding: .day,
-            value: 1,
-            to: calendar.startOfDay(for: period.endDate)
-        ) else { return [] }
-
-        return allWalletSnapshots.filter {
-            $0.date >= start && $0.date < endExclusive
-        }
-    }
-
-    /// Filters independent of category selection feed the chart so unselected
-    /// categories remain available to add while the category filter is active.
-    private var categoryBreakdownSnapshots: [TransactionSnapshot] {
-        periodSnapshots.filter { item in
-            if transactionType == .expenses && item.amount >= 0 { return false }
-            if transactionType == .income && item.amount <= 0 { return false }
-            if origin == .manual && item.origin != .manual { return false }
-            if origin == .recurring && item.origin != .recurring { return false }
-
-            let query = searchText.trimmingCharacters(in: .whitespacesAndNewlines)
-            guard !query.isEmpty else { return true }
-            return item.note.localizedCaseInsensitiveContains(query) ||
-                categoryName(for: item).localizedCaseInsensitiveContains(query)
-        }
-    }
-
-    private var filteredSnapshots: [TransactionSnapshot] {
-        let matching = categoryBreakdownSnapshots.filter { item in
-            guard !selectedCategoryIDs.isEmpty else { return true }
-            guard let categoryID = resolvedCategory(for: item)?.id else { return false }
-            return selectedCategoryIDs.contains(categoryID)
-        }
-
-        switch sort {
-        case .newest:
-            return matching.sorted { $0.date > $1.date }
-        case .oldest:
-            return matching.sorted { $0.date < $1.date }
-        case .largest:
-            return matching.sorted { abs($0.amount) > abs($1.amount) }
-        }
-    }
-
-    private var expenseTotal: Decimal {
-        filteredSnapshots.reduce(0) {
-            $0 + ($1.amount < 0 ? -$1.amount : 0)
-        }
-    }
-
-    private var incomeTotal: Decimal {
-        filteredSnapshots.reduce(0) {
-            $0 + ($1.amount > 0 ? $1.amount : 0)
-        }
-    }
-
-    /// Reuses the dashboard's category aggregation so chart behaviour stays consistent.
-    private var categoryTotals: [CategoryTotal] {
-        DashboardCalculator.categoryTotals(
-            transactions: periodTransactionsForChart,
-            categories: categories
-        )
-    }
-
-    private var periodTransactionsForChart: [WalletTransaction] {
-        let ids = Set(
-            categoryBreakdownSnapshots
-                .filter { $0.amount < 0 }
-                .map(\.id)
-        )
-        return allTransactions.filter { ids.contains($0.id) }
-    }
-
-    private var isWideLayout: Bool {
-        #if os(macOS)
-        true
-        #else
-        wideLayout
-        #endif
     }
 
     var body: some View {
-        GeometryReader { geometry in
-            #if os(macOS)
-            let wide = true
-            #else
-            // Only use two panes when both can keep a comfortable reading width.
-            // Narrower Duo/window sizes use the list and a full-width detail sheet.
-            // Measure the available Transactions content column, not the full device width.
-            let wide = geometry.size.width >= 680
-            #endif
+        // Calculated once per update and shared by the list, header and filters.
+        let figures = makeFigures()
+
+        return GeometryReader { geometry in
+            // Measure the Transactions content column, not the full device width.
+            let wide = PlatformLayout.usesTwoPanes(width: geometry.size.width)
 
             Group {
                 if wide {
-                    splitLayout(width: geometry.size.width)
+                    splitLayout(width: geometry.size.width, figures: figures)
                 } else {
-                    compactLayout
+                    compactLayout(figures)
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(TransactionSurfaceColor.grouped)
-            .onAppear { wideLayout = wide }
+            .background(Color.surfaceGrouped)
+            .onAppear { isWideLayout = wide }
             .onChange(of: geometry.size) { _, size in
-                #if os(macOS)
-                wideLayout = true
-                #else
-                wideLayout = size.width >= 680
-                #endif
+                isWideLayout = PlatformLayout.usesTwoPanes(width: size.width)
             }
         }
         .navigationTitle("Transactions")
@@ -192,7 +79,7 @@ struct TransactionHistoryView: View {
         }
         .sheet(isPresented: $compactFilterPresented) {
             NavigationStack {
-                filterPanel(compact: true)
+                filterPanel(compact: true, figures: makeFigures())
                     .navigationTitle("Filters")
                     .toolbar {
                         ToolbarItem(placement: .confirmationAction) {
@@ -214,25 +101,9 @@ struct TransactionHistoryView: View {
         .onChange(of: wallet.id) { _, _ in
             resetSelectionAndFilters()
         }
-        .onChange(of: filteredSnapshots.map(\.id)) { _, visibleIDs in
+        .onChange(of: figures.transactions.map(\.id)) { _, visibleIDs in
             if let selectedTransactionID, !visibleIDs.contains(selectedTransactionID) {
                 self.selectedTransactionID = nil
-            }
-        }
-        .onAppear {
-            handlePendingSearchRequest()
-        }
-        .onChange(of: router.showTransactionSearch) { _, requested in
-            if requested {
-                handlePendingSearchRequest()
-            }
-        }
-        .onChange(of: compactFilterPresented) { _, presented in
-            guard presented, shouldFocusSearchWhenFiltersAppear else { return }
-            Task { @MainActor in
-                await Task.yield()
-                isSearchFocused = true
-                shouldFocusSearchWhenFiltersAppear = false
             }
         }
     }
@@ -248,14 +119,14 @@ struct TransactionHistoryView: View {
         )
     }
 
-    private var compactLayout: some View {
+    private func compactLayout(_ figures: TransactionHistoryFigures) -> some View {
         VStack(spacing: 0) {
-            periodHeader
-            transactionList
+            periodHeader(figures)
+            transactionList(figures)
         }
     }
 
-    private func splitLayout(width: CGFloat) -> some View {
+    private func splitLayout(width: CGFloat, figures: TransactionHistoryFigures) -> some View {
         // Give both panes explicit widths. The filters must not take priority
         // over the transaction list when SwiftUI negotiates the HStack size.
         let listWidth = min(max(width * 0.36, 270), 320)
@@ -264,8 +135,8 @@ struct TransactionHistoryView: View {
 
         return HStack(spacing: 0) {
             VStack(spacing: 0) {
-                periodHeader
-                transactionList
+                periodHeader(figures)
+                transactionList(figures)
             }
             .frame(width: listWidth)
             .frame(minHeight: 0, maxHeight: .infinity)
@@ -284,7 +155,7 @@ struct TransactionHistoryView: View {
                     .id(selectedTransactionID)
                     .transition(.move(edge: .trailing).combined(with: .opacity))
                 } else {
-                    filterPanel(compact: false)
+                    filterPanel(compact: false, figures: figures)
                         .transition(.opacity)
                 }
             }
@@ -296,7 +167,7 @@ struct TransactionHistoryView: View {
         .animation(.easeInOut(duration: 0.2), value: selectedTransactionID)
     }
 
-    private var periodHeader: some View {
+    private func periodHeader(_ figures: TransactionHistoryFigures) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             VStack(alignment: .leading, spacing: 3) {
                 Text(wallet.name)
@@ -306,7 +177,7 @@ struct TransactionHistoryView: View {
                 Text(
                     periodMode == .all
                         ? "All transactions"
-                        : activePeriod.map { TransactionPeriodCalculator.label(for: $0) }
+                        : figures.period.map { TransactionPeriodCalculator.label(for: $0) }
                             ?? "Transactions"
                 )
                 .font(.title3.weight(.semibold))
@@ -316,22 +187,22 @@ struct TransactionHistoryView: View {
 
             if periodMode != .custom && periodMode != .all {
                 HStack {
-                    Button { movePeriod(-1) } label: {
+                    Button { movePeriod(-1, from: figures.period) } label: {
                         Image(systemName: "chevron.left")
                     }
                     Spacer()
-                    Text(periodCountLabel)
+                    Text(countLabel(figures.transactions.count))
                         .font(.caption)
                         .foregroundStyle(.secondary)
                     Spacer()
-                    Button { movePeriod(1) } label: {
+                    Button { movePeriod(1, from: figures.period) } label: {
                         Image(systemName: "chevron.right")
                     }
-                    .disabled(isFuturePeriod)
+                    .disabled(isLatestPeriod(figures.period))
                 }
                 .buttonStyle(.plain)
             } else {
-                Text(periodCountLabel)
+                Text(countLabel(figures.transactions.count))
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -341,26 +212,22 @@ struct TransactionHistoryView: View {
         .background(.background)
     }
 
-    private var periodCountLabel: String {
-        let count = filteredSnapshots.count
-        return "\(count) transaction\(count == 1 ? "" : "s")"
+    private func countLabel(_ count: Int) -> String {
+        "\(count) transaction\(count == 1 ? "" : "s")"
     }
 
-    private var isFuturePeriod: Bool {
-        guard let selected = activePeriod,
-              let current = TransactionPeriodCalculator.period(
-                mode: periodMode,
-                anchorDate: Date(),
-                customStart: customStart,
-                customEnd: customEnd,
-                walletStartDay: wallet.periodStartDay
-              ) else { return false }
-        return selected.startDate >= current.startDate
+    private func isLatestPeriod(_ period: BudgetPeriod?) -> Bool {
+        guard let period else { return false }
+        return TransactionPeriodCalculator.isCurrentOrFuture(
+            period,
+            mode: periodMode,
+            walletStartDay: wallet.periodStartDay
+        )
     }
 
-    private var transactionList: some View {
+    private func transactionList(_ figures: TransactionHistoryFigures) -> some View {
         List {
-            if filteredSnapshots.isEmpty {
+            if figures.transactions.isEmpty {
                 ContentUnavailableView(
                     "No Transactions",
                     systemImage: "list.bullet.rectangle",
@@ -368,7 +235,7 @@ struct TransactionHistoryView: View {
                 )
                 .padding(.top, 40)
             } else {
-                ForEach(groupedTransactions) { group in
+                ForEach(figures.groups) { group in
                     if let title = group.title {
                         Section {
                             transactionRows(group.transactions)
@@ -383,7 +250,7 @@ struct TransactionHistoryView: View {
         }
         .listStyle(.plain)
         .scrollContentBackground(.hidden)
-        .background(TransactionSurfaceColor.secondary)
+        .background(Color.surfaceSecondary)
     }
 
     @ViewBuilder
@@ -408,7 +275,7 @@ struct TransactionHistoryView: View {
             .listRowBackground(
                 selectedTransactionID == transaction.id
                     ? Color.accentColor.opacity(0.08)
-                    : TransactionSurfaceColor.secondary
+                    : Color.surfaceSecondary
             )
             .swipeActions(edge: .trailing, allowsFullSwipe: false) {
                 Button(role: .destructive) {
@@ -427,304 +294,21 @@ struct TransactionHistoryView: View {
         }
     }
 
-    private var groupedTransactions: [TransactionDateGroup] {
-        // Custom and single-day selections already have a complete date scope.
-        if sort == .largest || periodMode == .daily || periodMode == .custom {
-            return [
-                TransactionDateGroup(
-                    id: "unsectioned",
-                    title: nil,
-                    transactions: filteredSnapshots
-                )
-            ]
-        }
-
-        let calendar = Calendar.current
-        let groups: [Date: [TransactionSnapshot]]
-
-        if periodMode == .all {
-            // Partition all history into wallet-specific financial months.
-            groups = Dictionary(grouping: filteredSnapshots) { item in
-                TransactionPeriodCalculator.financialMonth(
-                    containing: item.date,
-                    walletStartDay: wallet.periodStartDay,
-                    calendar: calendar
-                )?.startDate ?? calendar.startOfDay(for: item.date)
-            }
-        } else {
-            let groupingComponent: Calendar.Component
-            switch periodMode {
-            case .all, .yearly:
-                groupingComponent = .month
-            case .weekly:
-                groupingComponent = .day
-            case .monthly:
-                groupingComponent = .weekOfYear
-            case .daily, .custom:
-                groupingComponent = .day
-            }
-
-            groups = Dictionary(grouping: filteredSnapshots) { item in
-                calendar.dateInterval(of: groupingComponent, for: item.date)?.start
-                    ?? calendar.startOfDay(for: item.date)
-            }
-        }
-        let keys = groups.keys.sorted { sort == .oldest ? $0 < $1 : $0 > $1 }
-
-        return keys.map { key in
-            TransactionDateGroup(
-                id: String(key.timeIntervalSince1970),
-                title: groupTitle(for: key, calendar: calendar),
-                transactions: groups[key] ?? []
-            )
-        }
-    }
-
-    private func groupTitle(for date: Date, calendar: Calendar) -> String? {
-        switch periodMode {
-        case .all:
-            guard let period = TransactionPeriodCalculator.financialMonth(
-                containing: date,
-                walletStartDay: wallet.periodStartDay,
-                calendar: calendar
-            ) else {
-                return date.formatted(.dateTime.month(.wide).year())
-            }
-            return TransactionPeriodCalculator.label(for: period, calendar: calendar)
-        case .weekly:
-            return date.formatted(.dateTime.weekday(.wide).day().month(.wide))
-        case .monthly:
-            return monthlyWeekTitle(for: date, calendar: calendar)
-        case .yearly:
-            return date.formatted(.dateTime.month(.wide))
-        case .daily, .custom:
-            return nil
-        }
-    }
-
-    private func monthlyWeekTitle(for weekStart: Date, calendar: Calendar) -> String {
-        guard let period = activePeriod,
-              let interval = calendar.dateInterval(of: .weekOfYear, for: weekStart) else {
-            return weekStart.formatted(.dateTime.day().month(.abbreviated).year())
-        }
-
-        let periodStart = calendar.startOfDay(for: period.startDate)
-        let periodEnd = calendar.startOfDay(for: period.endDate)
-        let weekEnd = calendar.date(byAdding: .day, value: -1, to: interval.end) ?? interval.end
-        let start = max(calendar.startOfDay(for: interval.start), periodStart)
-        let end = min(calendar.startOfDay(for: weekEnd), periodEnd)
-
-        let formatter = DateFormatter()
-        formatter.locale = Locale(identifier: "en_GB")
-        formatter.timeZone = calendar.timeZone
-
-        let sameMonth = calendar.component(.year, from: start) == calendar.component(.year, from: end)
-            && calendar.component(.month, from: start) == calendar.component(.month, from: end)
-        let sameYear = calendar.component(.year, from: start) == calendar.component(.year, from: end)
-
-        if sameMonth {
-            formatter.dateFormat = "d"
-            let first = formatter.string(from: start)
-            formatter.dateFormat = "d MMM"
-            return "\(first)–\(formatter.string(from: end))"
-        }
-
-        if sameYear {
-            formatter.dateFormat = "d MMM"
-            return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
-        }
-
-        formatter.dateFormat = "d MMM yyyy"
-        return "\(formatter.string(from: start)) – \(formatter.string(from: end))"
-    }
-
-    private func filterPanel(compact: Bool) -> some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: 18) {
-                HStack {
-                    Text("Filters")
-                        .font(.title2.weight(.bold))
-                    Spacer()
-                    Button("Reset") { resetFilters() }
-                        .font(.subheadline.weight(.semibold))
-                }
-
-                VStack(alignment: .leading, spacing: 7) {
-                    Text("Search")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-
-                    HStack(spacing: 8) {
-                        Image(systemName: "magnifyingglass")
-                            .foregroundStyle(.secondary)
-                        TextField("Search transactions", text: $searchText)
-                            .textFieldStyle(.plain)
-                            .focused($isSearchFocused)
-                        if !searchText.isEmpty {
-                            Button { searchText = "" } label: {
-                                Image(systemName: "xmark.circle.fill")
-                                    .foregroundStyle(.secondary)
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                    .padding(11)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 11))
-                }
-
-                HStack(spacing: 10) {
-                    summaryMetric(title: "Spent", amount: expenseTotal, tint: .primary)
-                    summaryMetric(title: "Income", amount: incomeTotal, tint: .green)
-
-                    VStack(alignment: .leading, spacing: 5) {
-                        Text("Matches")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                        Text("\(filteredSnapshots.count)")
-                            .font(.title2.weight(.semibold))
-                            .monospacedDigit()
-                        Text("transactions")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(.background, in: RoundedRectangle(cornerRadius: 13))
-                }
-
-                filterSection("PERIOD") {
-                    filterChips(TransactionPeriodMode.allCases, selection: $periodMode)
-                    if periodMode == .custom {
-                        DatePicker("Start date", selection: $customStart, displayedComponents: .date)
-                        DatePicker("End date", selection: $customEnd, displayedComponents: .date)
-                    }
-                }
-
-                SpendingBreakdownCard(
-                    categoryTotals: categoryTotals,
-                    totalExpenses: expenseTotal,
-                    currencyCode: wallet.currencyCode.rawValue,
-                    donutDiameter: compact ? 96 : 120,
-                    selectedCategoryIDs: selectedCategoryIDs,
-                    onCategoryTap: { category in
-                        withAnimation(.easeInOut(duration: 0.18)) {
-                            if selectedCategoryIDs.contains(category.id) {
-                                selectedCategoryIDs.remove(category.id)
-                            } else {
-                                selectedCategoryIDs.insert(category.id)
-                            }
-                        }
-                    },
-                    totalTitle: selectedCategoryIDs.isEmpty
-                        ? "Total spending"
-                        : "Selected category spending",
-                    displayedTotal: expenseTotal
-                )
-                .frame(minHeight: 0)
-
-                filterSection("TYPE") {
-                    filterChips(TransactionTypeFilter.allCases, selection: $transactionType)
-                }
-
-                filterSection("ORIGIN") {
-                    filterChips(TransactionOriginFilter.allCases, selection: $origin)
-                }
-
-                filterSection("SORT BY") {
-                    filterChips(TransactionSort.allCases, selection: $sort)
-                }
-            }
-            .padding(compact ? 16 : 22)
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .background(TransactionSurfaceColor.grouped)
-    }
-
-    private func handlePendingSearchRequest() {
-        guard router.showTransactionSearch else { return }
-
-        router.showTransactionSearch = false
-        shouldFocusSearchWhenFiltersAppear = true
-        compactFilterPresented = true
-    }
-
-    private func summaryMetric(title: String, amount: Decimal, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            Text(MoneyFormatter.wholeAmount(amount, currencyCode: wallet.currencyCode.rawValue))
-                .font(.title3.weight(.semibold))
-                .foregroundStyle(tint)
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            Text(periodMode == .all ? "all time" : "selected period")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(12)
-        .background(.background, in: RoundedRectangle(cornerRadius: 13))
-    }
-
-    private func filterSection<Content: View>(
-        _ title: String,
-        @ViewBuilder content: () -> Content
-    ) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
-            HStack {
-                Text(title)
-                    .font(.caption.weight(.bold))
-                    .tracking(0.8)
-                    .foregroundStyle(.secondary)
-                Spacer()
-            }
-            content()
-        }
-    }
-
-    private func filterChips<Option: Hashable & Identifiable & RawRepresentable>(
-        _ options: [Option],
-        selection: Binding<Option>
-    ) -> some View where Option.RawValue == String {
-        ViewThatFits(in: .horizontal) {
-            HStack(spacing: 6) {
-                ForEach(options) { option in
-                    chip(option, selection: selection)
-                }
-            }
-            LazyVGrid(
-                columns: [GridItem(.adaptive(minimum: 88), alignment: .leading)],
-                alignment: .leading,
-                spacing: 7
-            ) {
-                ForEach(options) { option in
-                    chip(option, selection: selection)
-                }
-            }
-        }
-    }
-
-    private func chip<Option: Hashable & Identifiable & RawRepresentable>(
-        _ option: Option,
-        selection: Binding<Option>
-    ) -> some View where Option.RawValue == String {
-        let active = selection.wrappedValue == option
-        return Button {
-            selection.wrappedValue = option
-        } label: {
-            Text(option.rawValue)
-                .font(.caption.weight(.semibold))
-                .lineLimit(1)
-                .padding(.horizontal, 12)
-                .padding(.vertical, 8)
-                .foregroundStyle(active ? Color.white : Color.primary)
-                .background(
-                    active ? Color.accentColor : TransactionSurfaceColor.tertiary,
-                    in: Capsule()
-                )
-        }
-        .buttonStyle(.plain)
+    private func filterPanel(compact: Bool, figures: TransactionHistoryFigures) -> some View {
+        TransactionFilterPanel(
+            compact: compact,
+            figures: figures,
+            currencyCode: wallet.currencyCode.rawValue,
+            searchText: $searchText,
+            periodMode: $periodMode,
+            customStart: $customStart,
+            customEnd: $customEnd,
+            selectedCategoryIDs: $selectedCategoryIDs,
+            transactionType: $transactionType,
+            origin: $origin,
+            sort: $sort,
+            onReset: resetFilters
+        )
     }
 
     private func resolvedCategory(for transaction: TransactionSnapshot) -> TransactionCategory? {
@@ -735,40 +319,14 @@ struct TransactionHistoryView: View {
         )
     }
 
-    private func categoryName(for transaction: TransactionSnapshot) -> String {
-        resolvedCategory(for: transaction)?.name ?? transaction.category.rawValue
-    }
-
-    private func movePeriod(_ offset: Int) {
-        guard let current = activePeriod else { return }
-        let calendar = Calendar.current
-        let target: Date?
-
-        switch periodMode {
-        case .all, .custom:
-            target = nil
-        case .daily:
-            target = calendar.date(byAdding: .day, value: offset, to: current.startDate)
-        case .weekly:
-            target = calendar.date(byAdding: .weekOfYear, value: offset, to: current.startDate)
-        case .monthly:
-            let adjacent = offset < 0
-                ? BudgetPeriodCalculator.previousPeriod(
-                    before: current,
-                    startDay: wallet.periodStartDay,
-                    calendar: calendar
-                )
-                : BudgetPeriodCalculator.nextPeriod(
-                    after: current,
-                    startDay: wallet.periodStartDay,
-                    calendar: calendar
-                )
-            target = adjacent?.startDate
-        case .yearly:
-            target = calendar.date(byAdding: .year, value: offset, to: current.startDate)
-        }
-
-        guard let target else { return }
+    private func movePeriod(_ offset: Int, from period: BudgetPeriod?) {
+        guard let period,
+              let target = TransactionPeriodCalculator.anchorDate(
+                steppingFrom: period,
+                by: offset,
+                mode: periodMode,
+                walletStartDay: wallet.periodStartDay
+              ) else { return }
         withAnimation(.easeInOut(duration: 0.18)) {
             anchorDate = target
         }
@@ -793,10 +351,7 @@ struct TransactionHistoryView: View {
 
     private func deleteTransaction(_ snapshot: TransactionSnapshot) {
         do {
-            guard let transaction = try dependencies.transactionManager.fetchTransaction(id: snapshot.id) else {
-                throw TransactionManagerError.transactionNotFound
-            }
-            try dependencies.transactionManager.deleteTransaction(transaction)
+            try dependencies.transactionManager.deleteTransaction(id: snapshot.id)
             if selectedTransactionID == snapshot.id {
                 selectedTransactionID = nil
             }
@@ -804,44 +359,6 @@ struct TransactionHistoryView: View {
             errorMessage = error.localizedDescription
             showDeleteError = true
         }
-    }
-
-    private enum TransactionSurfaceColor {
-        static var grouped: Color {
-            #if os(iOS)
-            Color(uiColor: .systemGroupedBackground)
-            #elseif os(macOS)
-            Color(nsColor: .windowBackgroundColor)
-            #else
-            Color.gray.opacity(0.08)
-            #endif
-        }
-
-        static var secondary: Color {
-            #if os(iOS)
-            Color(uiColor: .secondarySystemGroupedBackground)
-            #elseif os(macOS)
-            Color(nsColor: .controlBackgroundColor)
-            #else
-            Color.gray.opacity(0.04)
-            #endif
-        }
-
-        static var tertiary: Color {
-            #if os(iOS)
-            Color(uiColor: .tertiarySystemGroupedBackground)
-            #elseif os(macOS)
-            Color(nsColor: .underPageBackgroundColor)
-            #else
-            Color.gray.opacity(0.12)
-            #endif
-        }
-    }
-
-    private struct TransactionDateGroup: Identifiable {
-        let id: String
-        let title: String?
-        let transactions: [TransactionSnapshot]
     }
 
     private struct SelectedTransaction: Identifiable, Hashable {

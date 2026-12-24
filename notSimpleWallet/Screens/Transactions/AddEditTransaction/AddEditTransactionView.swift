@@ -51,7 +51,7 @@ struct AddEditTransactionView: View {
         let positiveAmount = existingAmount < 0 ? -existingAmount : existingAmount
         let initialAmount = transaction == nil && recurringTransaction == nil
             ? ""
-            : NSDecimalNumber(decimal: positiveAmount).stringValue
+            : MoneyFormatter.editingText(for: positiveAmount)
 
         _direction = State(
             initialValue: existingAmount < 0

@@ -20,7 +20,7 @@ final class TransactionPeriodCalculatorTests: XCTestCase {
         XCTAssertEqual(calendar.component(.month, from: result.endDate), 12)
         XCTAssertEqual(calendar.component(.day, from: result.endDate), 14)
         XCTAssertEqual(
-            TransactionPeriodCalculator.label(for: result, calendar: calendar),
+            TransactionPeriodCalculator.label(for: result, calendar: calendar, locale: Locale(identifier: "en_GB")),
             "15 November – 14 December 2026"
         )
     }
@@ -49,7 +49,7 @@ final class TransactionPeriodCalculatorTests: XCTestCase {
         XCTAssertEqual(novemberPeriod, decemberPeriod)
         XCTAssertNotEqual(novemberPeriod.startDate, nextPeriod.startDate)
         XCTAssertEqual(
-            TransactionPeriodCalculator.label(for: novemberPeriod, calendar: calendar),
+            TransactionPeriodCalculator.label(for: novemberPeriod, calendar: calendar, locale: Locale(identifier: "en_GB")),
             "15 November – 14 December 2026"
         )
     }
@@ -84,7 +84,7 @@ final class TransactionPeriodCalculatorTests: XCTestCase {
         XCTAssertEqual(result.startDate, calendar.startOfDay(for: TestSupport.noon(2026, 12, 16)))
         XCTAssertEqual(result.endDate, result.startDate)
         XCTAssertEqual(
-            TransactionPeriodCalculator.label(for: result, calendar: calendar),
+            TransactionPeriodCalculator.label(for: result, calendar: calendar, locale: Locale(identifier: "en_GB")),
             "16 December 2026"
         )
     }

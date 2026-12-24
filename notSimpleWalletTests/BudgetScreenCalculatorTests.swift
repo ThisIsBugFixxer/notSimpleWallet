@@ -54,4 +54,22 @@ final class BudgetScreenCalculatorTests: XCTestCase {
         XCTAssertEqual(result.remainingBudget, 800)
         XCTAssertEqual(result.usagePercentage, 20)
     }
+
+    func testPeriodUsesTheGivenCalendar() {
+        var calendar = TestSupport.utc
+        calendar.timeZone = TimeZone(secondsFromGMT: 13 * 3600)!
+        let now = TestSupport.noon(2026, 12, 15)
+
+        let result = BudgetScreenCalculator.figures(
+            wallet: TestSupport.wallet(),
+            summaries: [],
+            now: now,
+            calendar: calendar
+        )
+
+        XCTAssertEqual(
+            result.period,
+            BudgetPeriodCalculator.currentPeriod(containing: now, startDay: 1, calendar: calendar)
+        )
+    }
 }
