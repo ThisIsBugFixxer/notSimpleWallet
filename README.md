@@ -30,7 +30,7 @@ notSimpleWallet brings wallets, transactions, recurring payments, categories and
 - Review recent transactions from the dashboard.
 
 ### Widget
-- See what is left of your default wallet's budget, with a progress bar. The large size also shows the amount used.
+- See what is left of your default wallet's budget, with a progress bar. The medium and large sizes also show the amount used.
 - Tap anywhere on the widget to add a transaction.
 
 ### Financial periods that match your wallet

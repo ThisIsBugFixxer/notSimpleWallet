@@ -88,8 +88,8 @@ struct WalletWidgetView: View {
                 currencyCode: snapshot.currencyCode
             )
 
-            // Only the large widget also shows what has been used.
-            if family == .systemLarge {
+            // The small widget only has room for what is left.
+            if family != .systemSmall {
                 Spacer()
 
                 amount(
@@ -159,6 +159,12 @@ extension WidgetSnapshot {
 }
 
 #Preview("Large", as: .systemLarge) {
+    add_transaction()
+} timeline: {
+    WalletEntry(date: .now, snapshot: .sample)
+}
+
+#Preview("Medium", as: .systemMedium) {
     add_transaction()
 } timeline: {
     WalletEntry(date: .now, snapshot: .sample)
