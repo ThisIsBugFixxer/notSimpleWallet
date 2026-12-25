@@ -14,6 +14,7 @@ struct TransactionSnapshot: Identifiable {
     let note: String
     let walletID: UUID
     let origin: TransactionOrigin
+    let createdAt: Date
 
     init(_ transaction: WalletTransaction) {
         id = transaction.id
@@ -24,5 +25,6 @@ struct TransactionSnapshot: Identifiable {
         note = transaction.note
         walletID = transaction.walletID
         origin = transaction.origin
+        createdAt = transaction.createdAt
     }
 }

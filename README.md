@@ -117,3 +117,7 @@ Contributions, bug reports and thoughtful feature suggestions are welcome. Pleas
 ## License
 
 No licence has been added to this repository yet. Unless and until a licence is included, standard copyright restrictions apply and reuse or redistribution is not automatically permitted.
+
+## Import and export
+
+From Settings, export a wallet to Excel (with category and monthly totals) or CSV, and import transactions from either.

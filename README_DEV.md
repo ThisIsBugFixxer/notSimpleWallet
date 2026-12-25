@@ -254,6 +254,15 @@ Managers --change + note--> SwiftData <--apply-- SyncStore <--records--> CloudSy
 - Signing out of iCloud or switching account removes the synced data from the device. Deleting the data from iCloud keeps the local copy, and the next change uploads all of it again.
 - Changing a record's fields: add them to the payload in `SyncItem.swift` as optionals, so older versions can still be read.
 
+### Import and export
+
+Settings exports the selected wallet and imports into it.
+
+- `WalletExportCalculator` builds three sheets: Transactions (raw data), By Category and Monthly Totals (the wallet's financial months). Excel gets all three, CSV only the raw data.
+- `WalletImportCalculator` checks the whole file and builds a plan. `TransactionManager.importTransactions` saves it in one go. Its `Column` list defines the format for both directions, so update the instructions in `WalletImportView` with it.
+- `Formatting/Spreadsheet/` reads and writes `.xlsx` and CSV, with no third-party package.
+- On macOS the sandbox needs read and write access to user-selected files.
+
 ## 11. Testing
 
 Tests live in `notSimpleWalletTests/`.

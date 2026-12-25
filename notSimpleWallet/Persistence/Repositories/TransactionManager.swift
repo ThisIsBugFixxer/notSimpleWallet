@@ -54,6 +54,60 @@ final class TransactionManager {
         return transaction
     }
 
+    // MARK: - Import
+
+    /// Adds everything in a checked import plan in one save, or nothing.
+    func importTransactions(
+        _ plan: WalletImportCalculator.Plan,
+        into walletID: UUID
+    ) throws {
+        guard try walletExists(walletID) else {
+            throw TransactionManagerError.walletNotFound
+        }
+
+        do {
+            var categories = try context.fetch(FetchDescriptor<TransactionCategory>())
+
+            for row in plan.additions {
+                let category: TransactionCategory
+                if let existing = categories.first(where: {
+                    $0.name.caseInsensitiveCompare(row.categoryName) == .orderedSame
+                }) {
+                    category = existing
+                } else {
+                    category = TransactionCategory(
+                        name: row.categoryName,
+                        symbolName: "tag.fill",
+                        colorHex: "64748B"
+                    )
+                    context.insert(category)
+                    try journal?.saved(category)
+                    categories.append(category)
+                }
+
+                let transaction = WalletTransaction(
+                    amount: row.direction == .expense ? -row.amount : row.amount,
+                    date: row.date,
+                    category: SpendingCategory.legacyValue(for: category.name),
+                    note: row.note,
+                    walletID: walletID,
+                    categoryID: category.id
+                )
+                if let id = row.id { transaction.id = id }
+                if let createdAt = row.createdAt { transaction.createdAt = createdAt }
+
+                context.insert(transaction)
+                try journal?.saved(transaction)
+            }
+
+            try cacheManager?.invalidate(walletID: walletID)
+            try context.save()
+        } catch {
+            context.rollback()
+            throw error
+        }
+    }
+
     // MARK: - Read: Single Transaction
 
     func fetchTransaction(id: UUID) throws -> WalletTransaction? {
