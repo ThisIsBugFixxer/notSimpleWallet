@@ -4,6 +4,8 @@ import SwiftData
 @Model
 final class WalletTransaction {
     var id: UUID
+    /// When the user last changed this. Decides which device wins.
+    var updatedAt: Date? = nil
     var amount: Decimal
     var date: Date
     // Retained for compatibility with existing records and calculations.

@@ -18,6 +18,8 @@ final class AppDependencies {
     let recurringTransactionManager: RecurringTransactionManager
     let categoryManager: CategoryManager
     let cacheManager: CacheManager
+    let syncStore: SyncStore
+    let cloudSync: CloudSyncEngine
 
     init(inMemory: Bool = false) throws {
 
@@ -27,13 +29,17 @@ final class AppDependencies {
             WalletTransaction.self,
             RecurringTransaction.self,
             BudgetSummary.self,
-            TransactionCategory.self
+            TransactionCategory.self,
+            SyncRecordState.self
         ])
 
         // Configure database storage
         let configuration = ModelConfiguration(
             schema: schema,
-            isStoredInMemoryOnly: inMemory
+            isStoredInMemoryOnly: inMemory,
+            // `CloudSyncEngine` syncs. Without this, the iCloud entitlement
+            // turns on SwiftData's own sync as well.
+            cloudKitDatabase: .none
         )
 
         // Initialise database
@@ -45,9 +51,12 @@ final class AppDependencies {
         // Shared database context
         let context = container.mainContext
 
+        let journal = SyncJournal(context: context)
+
         // Initialise CacheManager
         let cacheManager = CacheManager(
-            context: context
+            context: context,
+            journal: journal
         )
 
         self.modelContainer = container
@@ -55,21 +64,38 @@ final class AppDependencies {
 
         self.walletManager = WalletManager(
             context: context,
-            cacheManager: cacheManager
+            cacheManager: cacheManager,
+            journal: journal
         )
 
         self.transactionManager = TransactionManager(
             context: context,
-            cacheManager: cacheManager
+            cacheManager: cacheManager,
+            journal: journal
         )
 
         self.recurringTransactionManager = RecurringTransactionManager(
             context: context,
-            cacheManager: cacheManager
+            cacheManager: cacheManager,
+            journal: journal
         )
 
-        self.categoryManager = CategoryManager(
-            context: context
+        let categoryManager = CategoryManager(
+            context: context,
+            journal: journal
+        )
+        self.categoryManager = categoryManager
+
+        let syncStore = SyncStore(
+            context: context,
+            journal: journal,
+            cacheManager: cacheManager
+        )
+        self.syncStore = syncStore
+        self.cloudSync = CloudSyncEngine(
+            store: syncStore,
+            context: context,
+            categoryManager: categoryManager
         )
     }
 }

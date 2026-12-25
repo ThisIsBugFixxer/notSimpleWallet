@@ -12,13 +12,16 @@ final class WalletManager {
     
     private let context: ModelContext
     private let cacheManager: CacheManager?
+    private let journal: SyncJournal?
     
     init(
         context: ModelContext,
-        cacheManager: CacheManager? = nil
+        cacheManager: CacheManager? = nil,
+        journal: SyncJournal? = nil
     ) {
         self.context = context
         self.cacheManager = cacheManager
+        self.journal = journal
     }
     
     // MARK: - CREATE
@@ -59,8 +62,9 @@ final class WalletManager {
         
         // Remove default status from other wallets if necessary
         if shouldBeDefault {
-            for wallet in existingWallets {
+            for wallet in existingWallets where wallet.isDefault {
                 wallet.isDefault = false
+                try journal?.saved(wallet)
             }
         }
         
@@ -74,6 +78,7 @@ final class WalletManager {
         )
         
         context.insert(wallet)
+        try journal?.saved(wallet)
         try context.save()
         
         return wallet
@@ -142,6 +147,7 @@ final class WalletManager {
         // The cached budget summary depends on the budget amount and the
         // period start day, so mark it outdated.
         try cacheManager?.invalidate(walletID: wallet.id)
+        try journal?.saved(wallet)
         
         try context.save()
     }
@@ -158,7 +164,10 @@ final class WalletManager {
         }
         
         for existingWallet in wallets {
-            existingWallet.isDefault = existingWallet.id == wallet.id
+            let isDefault = existingWallet.id == wallet.id
+            guard existingWallet.isDefault != isDefault else { continue }
+            existingWallet.isDefault = isDefault
+            try journal?.saved(existingWallet)
         }
         
         try context.save()
@@ -202,9 +211,13 @@ final class WalletManager {
             let remainingWallets = try fetchWallets()
                 .filter { $0.id != wallet.id }
             
-            remainingWallets.first?.isDefault = true
+            if let next = remainingWallets.first {
+                next.isDefault = true
+                try journal?.saved(next)
+            }
         }
         
+        try journal?.deleted(SyncKey(.wallet, walletID))
         context.delete(wallet)
         try context.save()
     }

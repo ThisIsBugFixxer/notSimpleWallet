@@ -60,6 +60,26 @@ struct AppRootView: View {
             }
         }
 
+        // MARK: - iCloud Sync
+
+        // Test runs host the app, and must not touch iCloud.
+        .task {
+            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
+                dependencies.cloudSync.start()
+            }
+        }
+        .alert(
+            "Wallet Restored",
+            isPresented: Binding(
+                get: { dependencies.cloudSync.notice != nil },
+                set: { if !$0 { dependencies.cloudSync.notice = nil } }
+            )
+        ) {
+            Button("OK", role: .cancel) { }
+        } message: {
+            Text(dependencies.cloudSync.notice ?? "")
+        }
+
         // MARK: - Automatic Budget Refresh
 
         .task(id: wallets.map(\.id)) {

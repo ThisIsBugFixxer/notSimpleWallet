@@ -4,9 +4,16 @@ import SwiftData
 @MainActor
 final class CategoryManager {
     private let context: ModelContext
+    private let journal: SyncJournal?
 
-    init(context: ModelContext) {
+    init(context: ModelContext, journal: SyncJournal? = nil) {
         self.context = context
+        self.journal = journal
+    }
+
+    /// Built-in categories have the same ID on every device.
+    private static func defaultID(_ number: Int) -> UUID {
+        UUID(uuidString: "00000000-0000-4000-8000-00000000000\(number)")!
     }
 
     // MARK: - Defaults And Legacy Migration
@@ -27,16 +34,17 @@ final class CategoryManager {
             ]
 
             for (index, item) in defaults.enumerated() {
-                context.insert(
-                    TransactionCategory(
-                        name: item.0,
-                        symbolName: item.1,
-                        colorHex: item.2,
-                        isPermanent: item.0 == "Other",
-                        isFavourite: index < 4,
-                        favouriteOrder: index
-                    )
+                let category = TransactionCategory(
+                    id: Self.defaultID(index + 1),
+                    name: item.0,
+                    symbolName: item.1,
+                    colorHex: item.2,
+                    isPermanent: item.0 == "Other",
+                    isFavourite: index < 4,
+                    favouriteOrder: index
                 )
+                context.insert(category)
+                try journal?.seeded(category)
             }
             try context.save()
             categories = try context.fetch(FetchDescriptor<TransactionCategory>())
@@ -50,12 +58,14 @@ final class CategoryManager {
 
         if other == nil {
             let newOther = TransactionCategory(
+                id: Self.defaultID(6),
                 name: "Other",
                 symbolName: "ellipsis.circle.fill",
                 colorHex: "64748B",
                 isPermanent: true
             )
             context.insert(newOther)
+            try journal?.seeded(newOther)
             other = newOther
         }
 
@@ -76,12 +86,14 @@ final class CategoryManager {
         for transaction in transactions where transaction.categoryID == nil {
             let legacyName = transaction.category.rawValue.lowercased()
             transaction.categoryID = categoriesByName[legacyName]?.id ?? other.id
+            try journal?.markPending(SyncKey(.transaction, transaction.id))
         }
 
         let rules = try context.fetch(FetchDescriptor<RecurringTransaction>())
         for rule in rules where rule.categoryID == nil {
             let legacyName = rule.category.rawValue.lowercased()
             rule.categoryID = categoriesByName[legacyName]?.id ?? other.id
+            try journal?.markPending(SyncKey(.rule, rule.id))
         }
 
         try context.save()
@@ -104,13 +116,13 @@ final class CategoryManager {
             throw CategoryManagerError.duplicateName
         }
 
-        context.insert(
-            TransactionCategory(
-                name: trimmedName,
-                symbolName: symbolName,
-                colorHex: colorHex
-            )
+        let category = TransactionCategory(
+            name: trimmedName,
+            symbolName: symbolName,
+            colorHex: colorHex
         )
+        context.insert(category)
+        try journal?.saved(category)
         try context.save()
     }
 
@@ -130,6 +142,7 @@ final class CategoryManager {
         }
 
         category.isFavourite = isFavourite
+        try journal?.saved(category)
         try context.save()
     }
 
@@ -174,13 +187,16 @@ final class CategoryManager {
         for transaction in transactions {
             transaction.categoryID = other.id
             transaction.category = .other
+            try journal?.markPending(SyncKey(.transaction, transaction.id))
         }
 
         for rule in rules {
             rule.categoryID = other.id
             rule.category = .other
+            try journal?.markPending(SyncKey(.rule, rule.id))
         }
 
+        try journal?.deleted(SyncKey(.category, categoryID))
         context.delete(category)
         try context.save()
     }

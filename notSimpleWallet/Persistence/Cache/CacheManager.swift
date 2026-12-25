@@ -28,9 +28,9 @@ final class CacheManager {
     // In-memory cache of budget summaries.
     private var memoryCache: [BudgetSummaryCacheKey: BudgetSummary] = [:]
 
-    init(context: ModelContext) {
+    init(context: ModelContext, journal: SyncJournal? = nil) {
         self.context = context
-        self.budgetCalculator = BudgetCalculator(context: context)
+        self.budgetCalculator = BudgetCalculator(context: context, journal: journal)
     }
 
     // MARK: - Get Budget Summary

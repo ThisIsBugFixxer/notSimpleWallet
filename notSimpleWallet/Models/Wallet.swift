@@ -5,6 +5,8 @@ import SwiftData
 final class Wallet {
 
     var id: UUID
+    /// When the user last changed this. Decides which device wins.
+    var updatedAt: Date? = nil
 
     var name: String
     var currencyCode: Currency

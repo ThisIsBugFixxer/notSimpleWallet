@@ -8,10 +8,11 @@ final class BudgetCalculator {
     private let context: ModelContext
     private let recurringTransactionGenerator: RecurringTransactionGenerator
 
-    init(context: ModelContext) {
+    init(context: ModelContext, journal: SyncJournal? = nil) {
         self.context = context
         self.recurringTransactionGenerator = RecurringTransactionGenerator(
-            context: context
+            context: context,
+            journal: journal
         )
     }
 

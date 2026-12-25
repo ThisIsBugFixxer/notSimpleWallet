@@ -4,6 +4,8 @@ import SwiftData
 @Model
 final class RecurringTransaction {
     var id: UUID
+    /// When the user last changed this. Decides which device wins.
+    var updatedAt: Date? = nil
     var amount: Decimal
     var date: Date
     // Legacy enum retained so existing records remain readable.

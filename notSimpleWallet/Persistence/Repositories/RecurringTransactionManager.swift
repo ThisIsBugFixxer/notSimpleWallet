@@ -6,13 +6,16 @@ final class RecurringTransactionManager {
 
     private let context: ModelContext
     private let cacheManager: CacheManager?
+    private let journal: SyncJournal?
 
     init(
         context: ModelContext,
-        cacheManager: CacheManager? = nil
+        cacheManager: CacheManager? = nil,
+        journal: SyncJournal? = nil
     ) {
         self.context = context
         self.cacheManager = cacheManager
+        self.journal = journal
     }
 
     // MARK: - Create Rule And First Occurrence
@@ -77,6 +80,11 @@ final class RecurringTransactionManager {
                 recurringTransactionID: rule.id,
                 categoryID: categoryID
             )
+            firstTransaction?.id = SyncMergeCalculator.occurrenceID(
+                ruleID: rule.id,
+                date: firstOccurrenceDate,
+                calendar: .current
+            )
         } else {
             firstTransaction = nil
         }
@@ -95,9 +103,11 @@ final class RecurringTransactionManager {
 
             if let firstTransaction {
                 context.insert(firstTransaction)
+                try journal?.generated(firstTransaction)
             }
 
             rule.lastGeneratedDate = generationCheckpoint
+            try journal?.saved(rule)
         }
 
         return rule
@@ -157,6 +167,23 @@ final class RecurringTransactionManager {
         }
 
         let walletID = rule.walletID
+        let deletedAt = Date()
+
+        // Payments dated after the deletion go too, unless the user edited them.
+        let payments = try context.fetch(FetchDescriptor<WalletTransaction>(
+            predicate: #Predicate { $0.walletID == walletID }
+        ))
+        for payment in payments where payment.recurringTransactionID == id
+            && SyncMergeCalculator.removesOccurrence(
+                dated: payment.date,
+                updatedAt: payment.updatedAt,
+                ruleDeletedAt: deletedAt
+            ) {
+            try journal?.deleted(SyncKey(.transaction, payment.id), at: deletedAt)
+            context.delete(payment)
+        }
+
+        try journal?.deleted(SyncKey(.rule, id), at: deletedAt)
         context.delete(rule)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()

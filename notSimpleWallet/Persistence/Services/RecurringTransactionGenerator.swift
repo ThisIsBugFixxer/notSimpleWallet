@@ -5,9 +5,11 @@ import SwiftData
 final class RecurringTransactionGenerator {
 
     private let context: ModelContext
+    private let journal: SyncJournal?
 
-    init(context: ModelContext) {
+    init(context: ModelContext, journal: SyncJournal? = nil) {
         self.context = context
+        self.journal = journal
     }
 
     // MARK: - Generate Current Period Occurrences
@@ -96,6 +98,23 @@ final class RecurringTransactionGenerator {
             }
 
             let ruleID = rule.id
+            let occurrenceID = SyncMergeCalculator.occurrenceID(
+                ruleID: ruleID,
+                date: occurrenceDate,
+                calendar: calendar
+            )
+
+            // Already made (perhaps on another device), or deleted by the user.
+            let sameIDDescriptor = FetchDescriptor<WalletTransaction>(
+                predicate: #Predicate { $0.id == occurrenceID }
+            )
+            if try context.fetchCount(sameIDDescriptor) > 0
+                || journal?.isDeleted(SyncKey(.transaction, occurrenceID)) == true {
+                rule.lastGeneratedDate = occurrenceDate
+                try context.save()
+                continue
+            }
+
             let transactionDescriptor = FetchDescriptor<WalletTransaction>(
                 predicate: #Predicate {
                     $0.walletID == walletID &&
@@ -137,9 +156,12 @@ final class RecurringTransactionGenerator {
                 categoryID: rule.categoryID
             )
 
+            newTransaction.id = occurrenceID
+
             // The transaction and its generation marker are committed together.
             try context.transaction {
                 context.insert(newTransaction)
+                try journal?.generated(newTransaction)
                 rule.lastGeneratedDate = occurrenceDate
             }
 

@@ -6,13 +6,16 @@ final class TransactionManager {
 
     private let context: ModelContext
     private let cacheManager: CacheManager?
+    private let journal: SyncJournal?
 
     init(
         context: ModelContext,
-        cacheManager: CacheManager? = nil
+        cacheManager: CacheManager? = nil,
+        journal: SyncJournal? = nil
     ) {
         self.context = context
         self.cacheManager = cacheManager
+        self.journal = journal
     }
 
     // MARK: - Create
@@ -45,6 +48,7 @@ final class TransactionManager {
         )
 
         context.insert(transaction)
+        try journal?.saved(transaction)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()
         return transaction
@@ -148,6 +152,8 @@ final class TransactionManager {
             try cacheManager?.invalidate(walletID: walletID)
         }
 
+        try journal?.saved(storedTransaction)
+
         // Keep the original origin and recurring-rule reference.
         try context.save()
     }
@@ -160,6 +166,7 @@ final class TransactionManager {
         }
 
         let walletID = storedTransaction.walletID
+        try journal?.deleted(SyncKey(.transaction, storedTransaction.id))
         context.delete(storedTransaction)
         try cacheManager?.invalidate(walletID: walletID)
         try context.save()

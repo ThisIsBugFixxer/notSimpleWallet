@@ -226,6 +226,24 @@ Widget tap <-- widgets <-- WalletProvider <-- WidgetSnapshotStore
 - `WidgetSnapshotCalculator` reuses `DashboardCalculator`, so their figures follow the dashboard's rules. Add new figures to the snapshot and its calculator, not to a widget view.
 - A new widget should use `WalletProvider` and `WalletWidgetContainer`, and be listed in `add_transactionBundle`.
 
+### iCloud sync
+
+```text
+Managers --change + note--> SwiftData <--apply-- SyncStore <--records--> CloudSyncEngine <--> iCloud
+                 (SyncJournal)                        |
+                                           SyncMergeCalculator
+```
+
+- `CloudSyncEngine` uses `CKSyncEngine` with the private database. SwiftData's own CloudKit sync is turned off.
+- Wallets, transactions, recurring rules and categories sync. `BudgetSummary` and layout preferences do not.
+- The newest `updatedAt` wins and replaces the whole record. A deletion is stored as a record too, so it has a time to compare.
+- Automatic changes (generated payments, relinked categories) don't move `updatedAt`, so they never beat a user's change.
+- Every manager write must call `SyncJournal` before saving, or the change is never uploaded.
+- A wallet deleted on one device is restored if another device holds transactions or rules for it.
+- Deleting a rule also removes its unedited payments dated after the deletion.
+- Signing out of iCloud or switching account removes the synced data from the device. Deleting the data from iCloud keeps the local copy.
+- Changing a record's fields: add them to the payload in `SyncItem.swift` as optionals, so older versions can still be read.
+
 ## 11. Testing
 
 Tests live in `notSimpleWalletTests/`.

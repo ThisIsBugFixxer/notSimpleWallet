@@ -4,6 +4,8 @@ import SwiftData
 @Model
 final class TransactionCategory {
     var id: UUID
+    /// When the user last changed this. Decides which device wins.
+    var updatedAt: Date? = nil
     var name: String
     var symbolName: String
     var colorHex: String
