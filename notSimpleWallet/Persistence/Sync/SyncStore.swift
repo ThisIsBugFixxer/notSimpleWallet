@@ -172,8 +172,9 @@ final class SyncStore {
     /// Returns a message for the user when a wallet had to be restored.
     @discardableResult
     func finishFetch() throws -> String? {
-        let restored = try settleWalletDeletions()
+        // First, so that a payment about to go can't restore a wallet.
         try removePaymentsOfDeletedRules()
+        let restored = try settleWalletDeletions()
         try mergeDuplicateCategories()
         try relinkDeletedCategories()
         try limitFavourites()
@@ -236,12 +237,23 @@ final class SyncStore {
         let groups = Dictionary(grouping: categories) { $0.name.lowercased() }
 
         for group in groups.values where group.count > 1 {
-            guard let survivor = SyncMergeCalculator.survivingCategory(
-                among: group.map { ($0.id, $0.updatedAt) }
-            ) else { continue }
+            guard let survivorID = SyncMergeCalculator.survivingCategory(
+                among: group.map(\.id)
+            ), let survivor = group.first(where: { $0.id == survivorID }) else { continue }
 
-            for duplicate in group where duplicate.id != survivor {
-                try journal.deleted(SyncKey(.category, duplicate.id), mergedInto: survivor)
+            // An untouched built-in category takes on the user's own version.
+            if survivor.updatedAt == SyncMergeCalculator.untouched,
+               let own = group.first(where: { $0.updatedAt != SyncMergeCalculator.untouched }) {
+                survivor.symbolName = own.symbolName
+                survivor.colorHex = own.colorHex
+                survivor.isFavourite = own.isFavourite
+                survivor.favouriteOrder = own.favouriteOrder
+                survivor.updatedAt = own.updatedAt ?? Date(timeIntervalSince1970: 0)
+                try journal.markPending(SyncKey(.category, survivorID))
+            }
+
+            for duplicate in group where duplicate.id != survivorID {
+                try journal.deleted(SyncKey(.category, duplicate.id), mergedInto: survivorID)
                 context.delete(duplicate)
             }
         }

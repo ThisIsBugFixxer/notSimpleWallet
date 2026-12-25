@@ -241,7 +241,7 @@ Managers --change + note--> SwiftData <--apply-- SyncStore <--records--> CloudSy
 - Every manager write must call `SyncJournal` before saving, or the change is never uploaded.
 - A wallet deleted on one device is restored if another device holds transactions or rules for it.
 - Deleting a rule also removes its unedited payments dated after the deletion.
-- Signing out of iCloud or switching account removes the synced data from the device. Deleting the data from iCloud keeps the local copy.
+- Signing out of iCloud or switching account removes the synced data from the device. Deleting the data from iCloud keeps the local copy, and the next change uploads all of it again.
 - Changing a record's fields: add them to the payload in `SyncItem.swift` as optionals, so older versions can still be read.
 
 ## 11. Testing

@@ -87,6 +87,26 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(categories.count, 6)
     }
 
+    func testMergingCategoriesKeepsTheUsersColour() throws {
+        let phone = try makeDevice()
+        let context = phone.modelContainer.mainContext
+        // A "Food" category from before sync, with its own ID and colour.
+        try phone.syncStore.apply(SyncItem(
+            key: SyncKey(.category, UUID()),
+            updatedAt: Date(timeIntervalSince1970: 0),
+            payload: try JSONEncoder().encode(CategoryPayload(
+                name: "Food", symbolName: "fork.knife", colorHex: "000000",
+                isPermanent: false, isFavourite: true, favouriteOrder: 0
+            ))
+        ))
+
+        try phone.syncStore.finishFetch()
+
+        let food = try context.fetch(FetchDescriptor<TransactionCategory>())
+            .filter { $0.name == "Food" }
+        XCTAssertEqual(food.map(\.colorHex), ["000000"])
+    }
+
     func testWalletIsRestoredWhenAnotherDeviceAddedToIt() throws {
         let (phone, mac, wallet, id) = try makeSyncedPair()
         try mac.transactionManager.deleteTransaction(id: id)

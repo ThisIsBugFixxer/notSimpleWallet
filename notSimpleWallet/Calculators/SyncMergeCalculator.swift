@@ -42,16 +42,10 @@ enum SyncMergeCalculator {
         updatedAt == untouched && date > ruleDeletedAt
     }
 
-    /// Which of two same-named categories survives. The user's own beats an
-    /// untouched built-in one, so its colour and symbol are kept. Every device
-    /// picks the same.
-    static func survivingCategory(
-        among categories: [(id: UUID, updatedAt: Date?)]
-    ) -> UUID? {
-        let own = categories.filter { $0.updatedAt != untouched }
-        return (own.isEmpty ? categories : own)
-            .map(\.id)
-            .min { $0.uuidString < $1.uuidString }
+    /// Which of two same-named categories survives. It depends only on IDs, so
+    /// every device picks the same one. Built-in IDs sort first.
+    static func survivingCategory(among ids: [UUID]) -> UUID? {
+        ids.min { $0.uuidString < $1.uuidString }
     }
 
     /// The favourites beyond the limit, after combining devices.

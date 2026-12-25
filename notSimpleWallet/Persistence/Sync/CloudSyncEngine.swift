@@ -20,6 +20,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
     @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let categoryManager: CategoryManager
     @ObservationIgnored private var engine: CKSyncEngine?
+    @ObservationIgnored private var fetchFailed = false
     @ObservationIgnored private var saveObserver: (any NSObjectProtocol)?
     @ObservationIgnored private let log = Logger(
         subsystem: "com.priyammehta.notSimpleWallet",
@@ -159,8 +160,14 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
             }
             perform { try context.save() }
 
+        case .willFetchChanges:
+            fetchFailed = false
+
+        case .didFetchRecordZoneChanges(let result):
+            if result.error != nil { fetchFailed = true }
+
         case .didFetchChanges:
-            finishFetch()
+            if !fetchFailed { finishFetch() }
 
         case .sentRecordZoneChanges(let sent):
             handleSent(sent)
@@ -228,9 +235,11 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
                     hadConflict = true
 
                 case .zoneNotFound, .userDeletedZone:
+                    // The server has nothing, so a record on its own would
+                    // arrive without its wallet or category.
                     saveZone()
-                    try store.setSystemFields(nil, for: key)
-                    retry.append(key)
+                    try store.markEverythingPending()
+                    retry += try store.pendingKeys()
 
                 case .unknownItem:
                     try store.setSystemFields(nil, for: key)
@@ -245,13 +254,18 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
 
         perform { try context.save() }
         enqueue(retry)
-        if hadConflict { finishFetch() }
+        // The conflict may be only part of what changed, so fetch the rest
+        // before settling it. Not awaited: the engine is waiting on us.
+        if hadConflict, let engine {
+            enqueuePending()
+            Task.detached { try? await engine.fetchChanges() }
+        }
     }
 
     private func receive(_ record: CKRecord) throws {
         guard let item = item(from: record) else { return }
-        try store.setSystemFields(encodedSystemFields(of: record), for: item.key)
         try store.apply(item)
+        try store.setSystemFields(encodedSystemFields(of: record), for: item.key)
     }
 
     // MARK: - Record Mapping
