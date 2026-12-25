@@ -16,7 +16,7 @@ struct TransactionDetailContent<Layout: View>: View {
 
     /// Keeps the details on screen while the view closes after a delete.
     @State private var deletedSnapshot: TransactionSnapshot?
-    @State private var transactionToEdit: WalletTransaction?
+    @State private var transactionToEdit: TransactionSnapshot?
     @State private var showDeleteConfirmation = false
     @State private var showError = false
     @State private var errorMessage = ""
@@ -75,14 +75,7 @@ struct TransactionDetailContent<Layout: View>: View {
     }
 
     private func openEdit() {
-        do {
-            guard let transaction = try dependencies.transactionManager.fetchTransaction(id: transactionID) else {
-                throw TransactionManagerError.transactionNotFound
-            }
-            transactionToEdit = transaction
-        } catch {
-            show(error)
-        }
+        transactionToEdit = snapshot
     }
 
     private func deleteTransaction() {

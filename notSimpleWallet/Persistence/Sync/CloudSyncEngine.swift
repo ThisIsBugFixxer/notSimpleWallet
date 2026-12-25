@@ -15,9 +15,11 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
 
     /// A message for the user, shown by the root view.
     var notice: String?
+    /// True while wallets are being removed, so the root view can take down
+    /// the screens that hold them.
+    private(set) var isRemovingData = false
 
     @ObservationIgnored private let store: SyncStore
-    @ObservationIgnored private let context: ModelContext
     @ObservationIgnored private let categoryManager: CategoryManager
     @ObservationIgnored private var engine: CKSyncEngine?
     @ObservationIgnored private var fetchFailed = false
@@ -27,9 +29,8 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
         category: "CloudSync"
     )
 
-    init(store: SyncStore, context: ModelContext, categoryManager: CategoryManager) {
+    init(store: SyncStore, categoryManager: CategoryManager) {
         self.store = store
-        self.context = context
         self.categoryManager = categoryManager
     }
 
@@ -131,7 +132,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
         return records
     }
 
-    private func handle(_ event: CKSyncEngine.Event) {
+    private func handle(_ event: CKSyncEngine.Event) async {
         switch event {
         case .stateUpdate(let update):
             if let data = try? JSONEncoder().encode(update.stateSerialization) {
@@ -139,7 +140,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
             }
 
         case .accountChange(let change):
-            handleAccountChange(change)
+            await handleAccountChange(change)
 
         case .fetchedDatabaseChanges(let changes):
             for deletion in changes.deletions where deletion.zoneID == Self.zoneID {
@@ -158,7 +159,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
             for modification in changes.modifications {
                 perform { try receive(modification.record) }
             }
-            perform { try context.save() }
+            perform { try store.save() }
 
         case .willFetchChanges:
             fetchFailed = false
@@ -167,7 +168,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
             if result.error != nil { fetchFailed = true }
 
         case .didFetchChanges:
-            if !fetchFailed { finishFetch() }
+            if !fetchFailed { await finishFetch() }
 
         case .sentRecordZoneChanges(let sent):
             handleSent(sent)
@@ -177,35 +178,60 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
         }
     }
 
-    private func finishFetch() {
-        perform {
-            if let message = try store.finishFetch() {
-                notice = message
+    private func finishFetch() async {
+        let removesWallets = (try? store.hasWalletDeletions()) == true
+
+        await removingData(removesWallets) {
+            perform {
+                if let message = try store.finishFetch() {
+                    notice = message
+                }
             }
         }
         enqueuePending()
     }
 
-    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange) {
-        perform {
-            switch change.changeType {
-            case .signIn:
+    private func removingData(_ isRemoving: Bool, _ work: () -> Void) async {
+        guard isRemoving else { return work() }
+
+        isRemovingData = true
+        // Give SwiftUI time to take down the screens before the records go.
+        try? await Task.sleep(for: .milliseconds(300))
+        work()
+        isRemovingData = false
+    }
+
+    private func handleAccountChange(_ change: CKSyncEngine.Event.AccountChange) async {
+        switch change.changeType {
+        case .signIn:
+            perform {
                 saveZone()
                 try store.markEverythingPending()
                 enqueue(try store.pendingKeys())
+            }
 
-            case .signOut, .switchAccounts:
-                try store.removeAllData()
-                try categoryManager.seedDefaultsAndMigrate()
-                if case .switchAccounts = change.changeType {
+        case .signOut:
+            await removingData(true) {
+                perform { try removeAccountData() }
+            }
+
+        case .switchAccounts:
+            await removingData(true) {
+                perform {
+                    try removeAccountData()
                     saveZone()
                     enqueue(try store.pendingKeys())
                 }
-
-            @unknown default:
-                break
             }
+
+        @unknown default:
+            break
         }
+    }
+
+    private func removeAccountData() throws {
+        try store.removeAllData()
+        try categoryManager.seedDefaultsAndMigrate()
     }
 
     private func handleSent(_ sent: CKSyncEngine.Event.SentRecordZoneChanges) {
@@ -252,7 +278,7 @@ final class CloudSyncEngine: CKSyncEngineDelegate {
             }
         }
 
-        perform { try context.save() }
+        perform { try store.save() }
         enqueue(retry)
         // The conflict may be only part of what changed, so fetch the rest
         // before settling it. Not awaited: the engine is waiting on us.

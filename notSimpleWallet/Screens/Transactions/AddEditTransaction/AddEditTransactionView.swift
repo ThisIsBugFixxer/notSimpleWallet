@@ -5,8 +5,8 @@ struct AddEditTransactionView: View {
     @Environment(AppDependencies.self) private var dependencies
     private var transactionManager: TransactionManager { dependencies.transactionManager }
     private var recurringTransactionManager: RecurringTransactionManager { dependencies.recurringTransactionManager }
-    let transaction: WalletTransaction?
-    let recurringTransaction: RecurringTransaction?
+    let transaction: TransactionSnapshot?
+    let recurringTransaction: RecurringTransactionSnapshot?
     let initialWalletID: UUID?
     let onClose: (() -> Void)?
 
@@ -37,8 +37,8 @@ struct AddEditTransactionView: View {
     @State private var showError = false
 
     init(
-        transaction: WalletTransaction? = nil,
-        recurringTransaction: RecurringTransaction? = nil,
+        transaction: TransactionSnapshot? = nil,
+        recurringTransaction: RecurringTransactionSnapshot? = nil,
         initialWalletID: UUID? = nil,
         onClose: (() -> Void)? = nil
     ) {
@@ -276,7 +276,7 @@ struct AddEditTransactionView: View {
 
             if let transaction {
                 try transactionManager.updateTransaction(
-                    transaction,
+                    id: transaction.id,
                     amount: amount,
                     direction: direction,
                     date: date,

@@ -6,7 +6,7 @@ struct CategoryManagementView: View {
     @Query(sort: \TransactionCategory.name) private var categories: [TransactionCategory]
 
     @State private var showCreateCategory = false
-    @State private var categoryPendingDeletion: TransactionCategory?
+    @State private var categoryPendingDeletion: UUID?
     @State private var showDeleteConfirmation = false
     @State private var errorMessage = ""
     @State private var showError = false
@@ -25,7 +25,7 @@ struct CategoryManagementView: View {
                         category: category,
                         onToggleFavourite: { toggleFavourite(category) },
                         onDelete: {
-                            categoryPendingDeletion = category
+                            categoryPendingDeletion = category.id
                             showDeleteConfirmation = true
                         }
                     )
@@ -96,9 +96,9 @@ struct CategoryManagementView: View {
     }
 
     private func deletePendingCategory() {
-        guard let category = categoryPendingDeletion else { return }
+        guard let categoryID = categoryPendingDeletion else { return }
         do {
-            try dependencies.categoryManager.delete(category)
+            try dependencies.categoryManager.delete(id: categoryID)
             categoryPendingDeletion = nil
         } catch {
             errorMessage = error.localizedDescription

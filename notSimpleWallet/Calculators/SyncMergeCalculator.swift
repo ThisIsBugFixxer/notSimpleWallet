@@ -48,6 +48,27 @@ enum SyncMergeCalculator {
         ids.min { $0.uuidString < $1.uuidString }
     }
 
+    /// Where records of a missing category should move: along the chain of
+    /// replacements, or to Other. Nil if the category exists, or isn't known
+    /// to be deleted, as it may still be on its way.
+    static func replacementCategory(
+        for id: UUID,
+        existing: Set<UUID>,
+        deleted: [UUID: UUID?],
+        other: UUID?
+    ) -> UUID? {
+        var current = id
+        var seen: Set<UUID> = []
+
+        while !existing.contains(current) {
+            guard seen.insert(current).inserted,
+                  let replacement = deleted[current],
+                  let next = replacement ?? other else { return nil }
+            current = next
+        }
+        return current == id ? nil : current
+    }
+
     /// The favourites beyond the limit, after combining devices.
     static func excessFavourites(
         _ favourites: [(id: UUID, order: Int)],

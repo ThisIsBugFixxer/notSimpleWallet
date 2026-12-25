@@ -148,6 +148,15 @@ final class CategoryManager {
 
     // MARK: - Delete
 
+    /// Does nothing if the category has already gone, say on another device.
+    func delete(id: UUID) throws {
+        let descriptor = FetchDescriptor<TransactionCategory>(
+            predicate: #Predicate { $0.id == id }
+        )
+        guard let category = try context.fetch(descriptor).first else { return }
+        try delete(category)
+    }
+
     func delete(_ category: TransactionCategory) throws {
         guard !category.isPermanent else {
             throw CategoryManagerError.permanentCategory

@@ -7,8 +7,8 @@ enum TransactionCategoryResolver {
 
     /// Name of the legacy category stored on an existing record, or "Other".
     static func legacyName(
-        recurringTransaction: RecurringTransaction?,
-        transaction: WalletTransaction?
+        recurringTransaction: RecurringTransactionSnapshot?,
+        transaction: TransactionSnapshot?
     ) -> String {
         recurringTransaction?.category.rawValue
             ?? transaction?.category.rawValue

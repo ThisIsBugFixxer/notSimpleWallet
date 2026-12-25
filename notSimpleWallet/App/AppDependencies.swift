@@ -21,6 +21,8 @@ final class AppDependencies {
     let syncStore: SyncStore
     let cloudSync: CloudSyncEngine
 
+    private let syncsWithICloud: Bool
+
     init(inMemory: Bool = false) throws {
 
         // Register database models
@@ -94,8 +96,16 @@ final class AppDependencies {
         self.syncStore = syncStore
         self.cloudSync = CloudSyncEngine(
             store: syncStore,
-            context: context,
             categoryManager: categoryManager
         )
+        self.syncsWithICloud = !inMemory
+            // Test runs host the app, and must not touch iCloud.
+            && ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil
+    }
+
+    func startSync() {
+        if syncsWithICloud {
+            cloudSync.start()
+        }
     }
 }

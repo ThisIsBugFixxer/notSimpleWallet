@@ -146,6 +146,23 @@ final class SyncTests: XCTestCase {
         XCTAssertEqual(try transactions(mac).filter { $0.origin == .recurring }.count, 1)
     }
 
+    func testDeletedCategoryFollowsItsReplacements() {
+        let (first, second, other) = (UUID(), UUID(), UUID())
+
+        func replacement(deleted: [UUID: UUID?]) -> UUID? {
+            SyncMergeCalculator.replacementCategory(
+                for: first, existing: [other], deleted: deleted, other: other
+            )
+        }
+
+        var chain: [UUID: UUID?] = [:]
+        chain.updateValue(second, forKey: first)
+        chain.updateValue(nil, forKey: second)
+
+        XCTAssertEqual(replacement(deleted: chain), other)
+        XCTAssertNil(replacement(deleted: [:]))
+    }
+
     func testDeletingRuleRemovesOnlyUntouchedFuturePayments() {
         let now = Date()
         let later = now.addingTimeInterval(86_400)

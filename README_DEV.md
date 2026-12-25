@@ -25,6 +25,8 @@ Screens --actions--> Managers --write------------> SwiftData
                      Managers --invalidate-------> CacheManager
 Screens --values---> Calculators --figures-------> Screens
 Dashboard/Budgets --> CacheManager --> BudgetCalculator --> SwiftData
+Managers --note----> SyncJournal ----------------> SwiftData
+SwiftData <--------> SyncStore <--> CloudSyncEngine <--> iCloud
 ```
 
 The project is organised around a simple separation of responsibilities:
@@ -33,6 +35,7 @@ The project is organised around a simple separation of responsibilities:
 - **Widgets** are reusable SwiftUI building blocks.
 - **Calculators** contain calculations and validation that should be independently testable.
 - **Repositories/managers** own application-level data operations and write to SwiftData.
+- **Sync** (`Persistence/Sync/`) notes local changes, applies remote ones and talks to iCloud.
 - **Persistence services** perform operations that need a `ModelContext`, including budget refresh and recurring transaction generation.
 - **AppDependencies** constructs and owns the shared persistence and manager graph.
 
@@ -47,6 +50,8 @@ Startup begins in `App/MyApp.swift`.
 1. `MyApp` creates one `AppDependencies` instance.
 2. `AppDependencies` creates the SwiftData `ModelContainer`, obtains its main context and constructs the managers and cache manager.
 3. The dependencies are injected into the SwiftUI environment.
+
+`AppRootView` then calls `startSync()`, which does nothing in tests or in-memory stores.
 4. `AppRootView` reads the dependencies and owns the shared `AppRouter`.
 5. The root selects a platform layout through `PlatformRootLayout`.
 
@@ -98,6 +103,8 @@ Screens should not:
 - Reimplement manager validation or persistence rules.
 
 Managers receive the shared context from `AppDependencies`. Keep validation and write operations in the manager that owns the relevant domain.
+
+Every manager write must also tell `SyncJournal` before saving, or the change is never uploaded.
 
 ### Budget cache invalidation
 
@@ -151,17 +158,20 @@ Important current behaviour:
 - Generation checks for an existing occurrence before creating another.
 - The current generator processes the eligible occurrence for the current period; it deliberately does not backfill every missed earlier period.
 - Recurring rules are not edited in place in the current manager API; the manager reports that editing is unsupported. Replace a rule by deleting it and creating a new one.
-- Deleting a rule does not mean historical generated transactions should be deleted.
+- Deleting a rule keeps its past payments. It removes unedited payments dated after the deletion.
+- An occurrence has the same ID on every device, made from the rule ID and its day.
 
 Preserve the duplicate protection and transaction/checkpoint consistency when changing recurring generation.
 
 ## 7. Models and safe UI snapshots
 
-SwiftData models live in `Models/`. Examples include `Wallet`, `WalletTransaction`, `RecurringTransaction`, `TransactionCategory` and `BudgetSummary`.
+SwiftData models live in `Models/`. Examples include `Wallet`, `WalletTransaction`, `RecurringTransaction`, `TransactionCategory`, `BudgetSummary` and `SyncRecordState`.
 
 Use `Decimal` for money. Do not use `Double` as the stored monetary representation.
 
 ### TransactionSnapshot
+
+Another device can delete any record while a screen is open. Sheets and confirmations therefore hold a snapshot (`TransactionSnapshot`, `WalletSnapshot`) or an ID, never a model. While wallets are removed, `AppRootView` takes down the screens that show them.
 
 Use `TransactionSnapshot` when a view or row may outlive the underlying SwiftData model, particularly during deletion animations or when a detail presentation can remain visible while a record is removed.
 
@@ -181,7 +191,7 @@ Category setup and migration are initiated by the root view through `CategoryMan
 
 ## 9. Calculators and formatting
 
-Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, category matching in `TransactionCategoryResolver`, and widget figures in `WidgetSnapshotCalculator`.
+Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, category matching in `TransactionCategoryResolver`, and widget figures in `WidgetSnapshotCalculator`, and sync merge rules in `SyncMergeCalculator`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.
@@ -238,7 +248,7 @@ Managers --change + note--> SwiftData <--apply-- SyncStore <--records--> CloudSy
 - Wallets, transactions, recurring rules and categories sync. `BudgetSummary` and layout preferences do not.
 - The newest `updatedAt` wins and replaces the whole record. A deletion is stored as a record too, so it has a time to compare.
 - Automatic changes (generated payments, relinked categories) don't move `updatedAt`, so they never beat a user's change.
-- Every manager write must call `SyncJournal` before saving, or the change is never uploaded.
+- `SyncStore` is split into its core, `+Records` (mapping) and `+Cleanup` (tidying after a fetch).
 - A wallet deleted on one device is restored if another device holds transactions or rules for it.
 - Deleting a rule also removes its unedited payments dated after the deletion.
 - Signing out of iCloud or switching account removes the synced data from the device. Deleting the data from iCloud keeps the local copy, and the next change uploads all of it again.
@@ -293,7 +303,7 @@ Do not rely only on visual testing for financial calculations.
 
 ## 14. Current implementation notes
 
-These notes describe the code on the `refactor/transaction-history-calculator` branch. They are intentionally specific:
+These notes describe the code on the `iCloudSync` branch. They are intentionally specific:
 
 - The current recurring generator creates eligible current-period occurrences and does not backfill every missed period.
 - Recurring-rule editing is currently unsupported by `RecurringTransactionManager`; replacing a rule is the supported path.

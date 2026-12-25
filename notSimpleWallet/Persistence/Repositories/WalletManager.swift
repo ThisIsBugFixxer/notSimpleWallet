@@ -153,6 +153,27 @@ final class WalletManager {
     }
     
     
+    /// For screens that hold a copy: the wallet may have been deleted since.
+    func updateWallet(
+        id: UUID,
+        name: String,
+        currencyCode: Currency,
+        budgetAmount: Decimal,
+        periodStartDay: Int
+    ) throws {
+        guard let wallet = try fetchWallet(id: id) else {
+            throw WalletManagerError.walletNotFound
+        }
+        try updateWallet(
+            wallet,
+            name: name,
+            currencyCode: currencyCode,
+            budgetAmount: budgetAmount,
+            periodStartDay: periodStartDay
+        )
+    }
+    
+    
     // MARK: - SET DEFAULT
     
     func setDefaultWallet(_ wallet: Wallet) throws {
@@ -222,6 +243,14 @@ final class WalletManager {
         try context.save()
     }
     
+    
+    
+    func deleteWallet(id: UUID) throws {
+        guard let wallet = try fetchWallet(id: id) else {
+            throw WalletManagerError.walletNotFound
+        }
+        try deleteWallet(wallet)
+    }
     
     
     // MARK: - ERRORS

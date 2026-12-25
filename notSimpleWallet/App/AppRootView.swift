@@ -26,10 +26,15 @@ struct AppRootView: View {
 
         Group {
 
-            PlatformRootLayout(
-                wallets: wallets,
-                activeWallet: activeWallet
-            )
+            if dependencies.cloudSync.isRemovingData {
+                ProgressView("Updating from iCloud")
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+            } else {
+                PlatformRootLayout(
+                    wallets: wallets,
+                    activeWallet: activeWallet
+                )
+            }
         }
 
         // MARK: - Add Transaction Sheet
@@ -62,11 +67,13 @@ struct AppRootView: View {
 
         // MARK: - iCloud Sync
 
-        // Test runs host the app, and must not touch iCloud.
         .task {
-            if ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil {
-                dependencies.cloudSync.start()
-            }
+            dependencies.startSync()
+        }
+        .onChange(of: dependencies.cloudSync.isRemovingData) { _, isRemoving in
+            guard isRemoving else { return }
+            router.showAddTransaction = false
+            router.showSettings = false
         }
         .alert(
             "Wallet Restored",

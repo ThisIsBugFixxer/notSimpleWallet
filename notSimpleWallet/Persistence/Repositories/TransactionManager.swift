@@ -124,6 +124,28 @@ final class TransactionManager {
         walletID: UUID,
         categoryID: UUID? = nil
     ) throws {
+        try updateTransaction(
+            id: transaction.id,
+            amount: amount,
+            direction: direction,
+            date: date,
+            category: category,
+            note: note,
+            walletID: walletID,
+            categoryID: categoryID
+        )
+    }
+
+    func updateTransaction(
+        id: UUID,
+        amount: Decimal,
+        direction: TransactionDirection,
+        date: Date,
+        category: SpendingCategory,
+        note: String,
+        walletID: UUID,
+        categoryID: UUID? = nil
+    ) throws {
         try validate(
             amount: amount,
             date: date,
@@ -131,7 +153,7 @@ final class TransactionManager {
             categoryID: categoryID
         )
 
-        guard let storedTransaction = try fetchTransaction(id: transaction.id) else {
+        guard let storedTransaction = try fetchTransaction(id: id) else {
             throw TransactionManagerError.transactionNotFound
         }
 

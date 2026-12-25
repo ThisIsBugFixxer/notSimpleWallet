@@ -14,11 +14,11 @@ struct WalletManagementView: View {
 
     @Binding var selectedWalletID: UUID?
 
-    @State private var walletPendingDeletion: Wallet?
+    @State private var walletPendingDeletion: UUID?
     @State private var showDeleteConfirmation = false
     @State private var showAddWallet = false
     
-    @State private var walletToEdit: Wallet?
+    @State private var walletToEdit: WalletSnapshot?
 
     @State private var errorMessage: String?
 
@@ -64,7 +64,7 @@ struct WalletManagementView: View {
 
                             // Edit Wallet
                             Button {
-                                walletToEdit = wallet
+                                walletToEdit = WalletSnapshot(wallet)
                             } label: {
                                 Label("Edit Wallet", systemImage: "pencil")
                             }
@@ -84,7 +84,7 @@ struct WalletManagementView: View {
 
                             Button(role: .destructive) {
 
-                                walletPendingDeletion = wallet
+                                walletPendingDeletion = wallet.id
                                 showDeleteConfirmation = true
 
                             } label: {
@@ -208,21 +208,21 @@ struct WalletManagementView: View {
 
     private func deletePendingWallet() {
 
-        guard let wallet = walletPendingDeletion else {
+        guard let walletID = walletPendingDeletion else {
             return
         }
 
         do {
 
-            try walletManager.deleteWallet(wallet)
+            try walletManager.deleteWallet(id: walletID)
 
             // Switch to another wallet if the deleted
             // wallet was currently selected.
 
-            if selectedWalletID == wallet.id {
+            if selectedWalletID == walletID {
 
                 selectedWalletID = wallets.first(
-                    where: { $0.id != wallet.id }
+                    where: { $0.id != walletID }
                 )?.id
             }
 
