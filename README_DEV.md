@@ -71,7 +71,7 @@ Do not create a second `ModelContainer` or manager graph inside a screen. Tests 
 - Dashboard
 - Transactions
 - Recurring Transactions
-- Budgets
+- Detail Analysis
 
 Keep navigation decisions in the router or root layout rather than duplicating section state across feature screens.
 

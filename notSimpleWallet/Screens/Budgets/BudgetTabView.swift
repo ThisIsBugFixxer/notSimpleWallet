@@ -19,6 +19,15 @@ struct BudgetTabView: View {
     @Query(sort: \BudgetSummary.periodStartDate, order: .reverse)
     private var allSummaries: [BudgetSummary]
 
+    @Query private var transactions: [WalletTransaction]
+    @Query private var rules: [RecurringTransaction]
+    @Query(sort: \TransactionCategory.name)
+    private var categories: [TransactionCategory]
+
+    @State private var recurringMode: TransactionPeriodMode = .monthly
+    @State private var recurringAnchor = Date()
+    @State private var selectedCategoryID: UUID?
+
     @State private var showError = false
     @State private var errorMessage = ""
 
@@ -42,7 +51,7 @@ struct BudgetTabView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
 
-                    Text("Budget")
+                    Text("Detail Analysis")
                         .font(.largeTitle)
                         .fontWeight(.bold)
 
@@ -101,6 +110,19 @@ struct BudgetTabView: View {
                     )
                 }
 
+                BudgetMetricCard(
+                    title: "Spending (excluding recurring)",
+                    amount: BudgetScreenCalculator.normalNetSpending(
+                        wallet: wallet,
+                        transactions: transactions
+                    ),
+                    icon: "cart",
+                    color: .primary,
+                    currencyCode: currencyCode
+                )
+
+                recurringCard
+
                 // Period information
                 if let period = figures.period {
                     FinancialPeriodCard(period: period)
@@ -109,7 +131,7 @@ struct BudgetTabView: View {
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .navigationTitle("Budgets")
+        .navigationTitle("Detail Analysis")
 
         .task(id: wallet.id) {
             refreshBudget()
@@ -135,6 +157,40 @@ struct BudgetTabView: View {
         } message: {
             Text(errorMessage)
         }
+    }
+
+    // MARK: - Recurring Total
+
+    private var recurringCard: some View {
+        let figures = RecurringTotalCalculator.figures(
+            wallet: wallet,
+            transactions: transactions,
+            rules: rules,
+            categories: categories,
+            mode: recurringMode,
+            anchorDate: recurringAnchor
+        )
+        let selected = figures.categoryTotals.first { $0.id == selectedCategoryID }
+
+        return SpendingBreakdownCard(
+            categoryTotals: figures.categoryTotals,
+            totalExpenses: figures.expenseTotal,
+            currencyCode: currencyCode,
+            donutDiameter: 112,
+            selectedCategoryIDs: selected.map { Set([$0.id]) } ?? [],
+            onCategoryTap: { category in
+                selectedCategoryID = selectedCategoryID == category.id ? nil : category.id
+            },
+            totalTitle: selected.map { "\($0.category.name) recurring" } ?? "Total recurring",
+            displayedTotal: selected?.amount,
+            title: "Recurring Transactions",
+            header: AnyView(RecurringPeriodHeader(
+                mode: $recurringMode,
+                anchorDate: $recurringAnchor,
+                period: figures.period,
+                walletStartDay: wallet.periodStartDay
+            ))
+        )
     }
 
     // MARK: - Refresh Budget

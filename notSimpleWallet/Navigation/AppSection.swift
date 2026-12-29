@@ -12,7 +12,7 @@ enum AppSection: String, CaseIterable, Hashable {
         case .dashboard: "Dashboard"
         case .transactions: "Transactions"
         case .recurringTransactions: "Recurring Transactions"
-        case .budgets: "Budgets"
+        case .budgets: "Detail Analysis"
         }
     }
 
