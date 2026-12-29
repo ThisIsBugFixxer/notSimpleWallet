@@ -142,8 +142,7 @@ enum RecurringTotalCalculator {
                 containing: date, startDay: wallet.periodStartDay, calendar: calendar
             )?.dateRange(calendar: calendar)?.upperBound
         case .yearly:
-            // Yearly rules are not generated yet.
-            return nil
+            return calendar.dateInterval(of: .year, for: date)?.end
         }
     }
 }

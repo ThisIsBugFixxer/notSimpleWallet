@@ -58,4 +58,24 @@ final class RecurringDateCalculatorTests: XCTestCase {
             7
         )
     }
+
+    func testYearlyKeepsTheScheduledDayAndMonth() {
+        let schedule = TestSupport.noon(2025, 3, 10)
+
+        XCTAssertEqual(
+            first(.yearly, .currentPeriod, schedule: schedule),
+            calendar.startOfDay(for: TestSupport.noon(2026, 3, 10))
+        )
+        XCTAssertEqual(
+            first(.yearly, .nextPeriod, schedule: schedule),
+            calendar.startOfDay(for: TestSupport.noon(2027, 3, 10))
+        )
+    }
+
+    func testYearlyLeapDayMovesToTheEndOfFebruary() {
+        XCTAssertEqual(
+            first(.yearly, .currentPeriod, schedule: TestSupport.noon(2024, 2, 29)),
+            calendar.startOfDay(for: TestSupport.noon(2026, 2, 28))
+        )
+    }
 }

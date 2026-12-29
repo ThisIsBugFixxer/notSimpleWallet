@@ -27,6 +27,7 @@ struct BudgetTabView: View {
     @State private var recurringMode: TransactionPeriodMode = .monthly
     @State private var recurringAnchor = Date()
     @State private var selectedCategoryID: UUID?
+    @State private var contentWidth: CGFloat = 0
 
     @State private var showError = false
     @State private var errorMessage = ""
@@ -131,6 +132,7 @@ struct BudgetTabView: View {
             .padding(24)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { contentWidth = $0 }
         .navigationTitle("Detail Analysis")
 
         .task(id: wallet.id) {
@@ -176,7 +178,7 @@ struct BudgetTabView: View {
             categoryTotals: figures.categoryTotals,
             totalExpenses: figures.expenseTotal,
             currencyCode: currencyCode,
-            donutDiameter: 112,
+            donutDiameter: contentWidth < 600 ? 112 : 165,
             selectedCategoryIDs: selected.map { Set([$0.id]) } ?? [],
             onCategoryTap: { category in
                 selectedCategoryID = selectedCategoryID == category.id ? nil : category.id
