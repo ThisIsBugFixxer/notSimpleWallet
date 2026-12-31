@@ -50,16 +50,9 @@ struct BudgetTabView: View {
 
             VStack(alignment: .leading, spacing: 24) {
 
-                VStack(alignment: .leading, spacing: 5) {
-
-                    Text("Detail Analysis")
-                        .font(.largeTitle)
-                        .fontWeight(.bold)
-
-                    Text(wallet.name)
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                }
+                Text(wallet.name)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
 
                 RemainingBudgetCard(
                     currencyCode: currencyCode,
