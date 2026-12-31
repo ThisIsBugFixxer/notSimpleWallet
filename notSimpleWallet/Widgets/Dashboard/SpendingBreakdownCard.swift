@@ -13,6 +13,8 @@ struct SpendingBreakdownCard: View {
     var onCategoryTap: ((TransactionCategory) -> Void)? = nil
     var totalTitle: String = "Total spending"
     var displayedTotal: Decimal? = nil
+    var title: String = "Spending Breakdown"
+    var header: AnyView? = nil
 
     private func money(_ amount: Decimal) -> String {
         MoneyFormatter.wholeAmount(amount, currencyCode: currencyCode)
@@ -22,8 +24,10 @@ struct SpendingBreakdownCard: View {
 
         VStack(alignment: .leading, spacing: 18) {
 
-            Text("Spending Breakdown")
+            Text(title)
                 .font(.headline)
+
+            header
 
             HStack(alignment: .center, spacing: donutDiameter < 140 ? 12 : 20) {
 

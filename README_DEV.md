@@ -71,7 +71,7 @@ Do not create a second `ModelContainer` or manager graph inside a screen. Tests 
 - Dashboard
 - Transactions
 - Recurring Transactions
-- Budgets
+- Detail Analysis
 
 Keep navigation decisions in the router or root layout rather than duplicating section state across feature screens.
 
@@ -106,9 +106,9 @@ A write that affects a budget works like this:
 1. A manager validates and applies the change.
 2. It calls `CacheManager.invalidate(walletID:)`, which drops that wallet's in-memory entries and marks its persisted `BudgetSummary` records dirty.
 3. The manager saves the shared context.
-4. The Dashboard or Budgets screen asks `CacheManager` for a fresh summary.
+4. The Dashboard or Detail Analysis screen asks `CacheManager` for a fresh summary.
 
-While a summary is dirty, the Dashboard computes its figures live from transactions. The Budgets screen keeps showing the stored figures until the refresh replaces them.
+While a summary is dirty, the Dashboard computes its figures live from transactions. The Detail Analysis screen keeps showing the stored figures until the refresh replaces them.
 
 Writes that don't change budget figures (category edits, choosing the default wallet) don't invalidate. When a transaction changes wallet, invalidate both wallets.
 
@@ -153,6 +153,10 @@ Important current behaviour:
 - Recurring rules are not edited in place in the current manager API; the manager reports that editing is unsupported. Replace a rule by deleting it and creating a new one.
 - Deleting a rule does not mean historical generated transactions should be deleted.
 
+Yearly rules fall on the same day and month each calendar year (29 February moves to 28 February in other years).
+
+Recurring totals (Detail Analysis and the Recurring screen) add the payments already generated in the period to those still due, using the generator's own checks. Past periods show only what was generated.
+
 Preserve the duplicate protection and transaction/checkpoint consistency when changing recurring generation.
 
 ## 7. Models and safe UI snapshots
@@ -181,7 +185,7 @@ Category setup and migration are initiated by the root view through `CategoryMan
 
 ## 9. Calculators and formatting
 
-Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, budget screen figures in `BudgetScreenCalculator`, category matching in `TransactionCategoryResolver`, and widget figures in `WidgetSnapshotCalculator`.
+Calculators contain no SwiftUI and never use a `ModelContext`. **Known issue:** several, including `DashboardCalculator` and `TransactionHistoryCalculator`, still take `@Model` objects as read-only inputs, so their tests have to build models. Moving them to plain value types is outstanding; use values such as `TransactionSnapshot` in new code. Keep period boundaries in `BudgetPeriodCalculator`, dashboard figures in `DashboardCalculator`, transaction history filtering, sorting, totals and grouping in `TransactionHistoryCalculator`, Detail Analysis budget and non-recurring figures in `BudgetScreenCalculator`, recurring totals in `RecurringTotalCalculator`, category matching in `TransactionCategoryResolver`, and widget figures in `WidgetSnapshotCalculator`.
 
 Use shared formatting helpers:
 - `MoneyFormatter` for monetary display.

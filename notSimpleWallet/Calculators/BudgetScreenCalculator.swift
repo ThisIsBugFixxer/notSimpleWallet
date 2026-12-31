@@ -59,4 +59,27 @@ enum BudgetScreenCalculator {
             usagePercentage: Int((usageRatio * 100).rounded())
         )
     }
+
+    /// Expenses minus income for this period, leaving out recurring transactions.
+    static func normalNetSpending(
+        wallet: Wallet,
+        transactions: [WalletTransaction],
+        now: Date = Date(),
+        calendar: Calendar = .current
+    ) -> Decimal {
+        let period = BudgetPeriodCalculator.currentPeriod(
+            containing: now,
+            startDay: wallet.periodStartDay,
+            calendar: calendar
+        )
+
+        return DashboardCalculator.transactionsInPeriod(
+            period,
+            walletID: wallet.id,
+            transactions: transactions,
+            calendar: calendar
+        )
+        .filter { $0.origin != .recurring }
+        .reduce(Decimal.zero) { $0 - $1.amount }
+    }
 }

@@ -14,6 +14,8 @@ enum RecurrenceStartOption: String, CaseIterable, Identifiable {
             return self == .currentPeriod ? "This week" : "Next week"
         case "monthly", "month":
             return self == .currentPeriod ? "This month" : "Next month"
+        case "yearly", "year":
+            return self == .currentPeriod ? "This year" : "Next year"
         default:
             return self == .currentPeriod ? "Current period" : "Next period"
         }

@@ -66,6 +66,18 @@ enum RecurringDateCalculator {
                 calendar: calendar
             )
 
+        case "yearly", "year":
+            guard let targetYear = startOption == .currentPeriod
+                    ? now
+                    : calendar.date(byAdding: .year, value: 1, to: now) else {
+                return nil
+            }
+            return yearlyOccurrence(
+                matching: scheduleDate,
+                inYearContaining: targetYear,
+                calendar: calendar
+            )
+
         default:
             return nil
         }
@@ -105,6 +117,13 @@ enum RecurringDateCalculator {
                 scheduledDay: calendar.component(.day, from: rule.date),
                 inPeriodStarting: periodStart,
                 startDay: wallet.periodStartDay,
+                calendar: calendar
+            )
+
+        case "yearly", "year":
+            return yearlyOccurrence(
+                matching: rule.date,
+                inYearContaining: date,
                 calendar: calendar
             )
 
@@ -186,6 +205,8 @@ enum RecurringDateCalculator {
                 startDay: wallet.periodStartDay,
                 calendar: calendar
             )
+        case "yearly", "year":
+            return calendar.dateInterval(of: .year, for: date)?.start
         default:
             return nil
         }
@@ -217,6 +238,25 @@ enum RecurringDateCalculator {
         }
 
         return calendar.startOfDay(for: result)
+    }
+
+    /// The scheduled day and month in the calendar year of `date`. A day that
+    /// the month lacks, such as 29 February, moves to the month's last day.
+    private static func yearlyOccurrence(
+        matching scheduleDate: Date,
+        inYearContaining date: Date,
+        calendar: Calendar
+    ) -> Date? {
+        let scheduled = calendar.dateComponents([.month, .day], from: scheduleDate)
+
+        guard let month = scheduled.month,
+              let day = scheduled.day,
+              let yearStart = calendar.dateInterval(of: .year, for: date)?.start,
+              let monthStart = calendar.date(byAdding: .month, value: month - 1, to: yearStart) else {
+            return nil
+        }
+
+        return makeDate(onDay: day, inMonth: monthStart, calendar: calendar)
     }
 
     /// Calculates the current wallet budget-month start date.
