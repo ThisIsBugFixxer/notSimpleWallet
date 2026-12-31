@@ -12,11 +12,6 @@ struct RecurringTransactionsView: View {
     @Query(sort: \TransactionCategory.name)
     private var categories: [TransactionCategory]
 
-    @Query private var transactions: [WalletTransaction]
-
-    @State private var periodMode: TransactionPeriodMode = .monthly
-    @State private var anchorDate = Date()
-
     @State private var ruleIDToDelete: UUID?
     @State private var showDeleteConfirmation = false
     @State private var showError = false
@@ -28,34 +23,8 @@ struct RecurringTransactionsView: View {
             .map(RecurringTransactionSnapshot.init)
     }
 
-    private var periodHeader: some View {
-        let figures = RecurringTotalCalculator.figures(
-            wallet: wallet,
-            transactions: transactions,
-            rules: allRules,
-            categories: categories,
-            mode: periodMode,
-            anchorDate: anchorDate
-        )
-        let code = wallet.currencyCode.rawValue
-        var total = "Total \(MoneyFormatter.fullAmount(figures.expenseTotal, currencyCode: code))"
-        if figures.incomeTotal > 0 {
-            total += " · Income \(MoneyFormatter.fullAmount(figures.incomeTotal, currencyCode: code))"
-        }
-
-        return RecurringPeriodHeader(
-            mode: $periodMode,
-            anchorDate: $anchorDate,
-            period: figures.period,
-            walletStartDay: wallet.periodStartDay,
-            subtitle: total
-        )
-    }
-
     var body: some View {
         List {
-            periodHeader
-
             if walletRules.isEmpty {
                 ContentUnavailableView(
                     "No Recurring Transactions",
