@@ -155,7 +155,7 @@ Important current behaviour:
 
 Yearly rules fall on the same day and month each calendar year (29 February moves to 28 February in other years).
 
-Recurring totals (Detail Analysis and the Recurring screen) add the payments already generated in the period to those still due, using the generator's own checks. Past periods show only what was generated.
+Recurring totals on Detail Analysis add the payments already generated in the period to those still due, using the generator's own checks. Past periods show only what was generated.
 
 Preserve the duplicate protection and transaction/checkpoint consistency when changing recurring generation.
 
